@@ -23,7 +23,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.eva.ui.auth.PantallaLogin
+import com.example.eva.ui.diary.PantallaBitacora
+
 import com.example.eva.ui.theme.EvaTheme
+import com.example.eva.viewmodel.LoginViewModel
+import com.example.eva.viewmodel.RegistroDiarioViewModel
 
 class MainActivity : ComponentActivity() {
 
@@ -42,12 +48,20 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AplicacionEVA() {
+    val registroViewModel: RegistroDiarioViewModel = viewModel()
+    val loginViewModel: LoginViewModel = viewModel()
 
-    var pantallaActual by remember {
-        mutableStateOf("inicio")
-    }
+    var pantallaActual by remember { mutableStateOf("login") }
 
     when (pantallaActual) {
+        "login" -> {
+            PantallaLogin(
+                viewModel = loginViewModel,
+                onLoginExitoso = {
+                    pantallaActual = "inicio"
+                }
+            )
+        }
 
         "inicio" -> {
             PantallaInicio(
@@ -66,18 +80,15 @@ fun AplicacionEVA() {
         }
 
         "registro" -> {
-            PantallaRegistro(
-                onVolver = {
-                    pantallaActual = "principal"
-                },
-                onGuardar = {
+            PantallaBitacora(
+                viewModel = registroViewModel,
+                onRegistroGuardado = {
                     pantallaActual = "principal"
                 }
             )
         }
     }
 }
-
 @Composable
 fun PantallaInicio(
     onComenzar: () -> Unit
@@ -267,4 +278,5 @@ fun PantallaRegistro(
             Text("Volver")
         }
     }
+
 }
