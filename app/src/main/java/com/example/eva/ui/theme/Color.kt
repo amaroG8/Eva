@@ -2,10 +2,12 @@ package com.example.eva.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+val MoradoCiclo = Color(0xFF3B185F)
+val FucsiaMy = Color(0xFFE83A82)
+val FondoLavanda = Color(0xFFFAF7FC)
+val TarjetaLila = Color(0xFFF2EAF9)
+val TarjetaRosa = Color(0xFFFCEBF3)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+// Colores semánticos para los patrones y estados
+val VerdeFertil = Color(0xFF2E9B78)
+val AmbarTransicion = Color(0xFFF59E0B)

@@ -4,6 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -22,24 +27,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.eva.data.Entity.RegistroDiarioEntidad
+import com.example.eva.data.local.BaseDeDatosEva
 import com.example.eva.ui.auth.PantallaLogin
+import com.example.eva.ui.calendar.PantallaCalendario
 import com.example.eva.ui.diary.PantallaBitacora
+import com.example.eva.ui.gallery.PantallaGaleria
+import com.example.eva.ui.home.HudPrincipal
 
-import com.example.eva.ui.theme.EvaTheme
+import com.example.eva.ui.home.PantallaQueEsEva
+import com.example.eva.ui.stats.PantallaEstadisticas
+import com.example.eva.ui.theme.EVATheme
+import com.example.eva.ui.theme.FucsiaMy
+import com.example.eva.ui.theme.MoradoCiclo
+
+
 import com.example.eva.viewmodel.LoginViewModel
 import com.example.eva.viewmodel.RegistroDiarioViewModel
 
 class MainActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         enableEdgeToEdge()
 
         setContent {
-            EvaTheme {
+            EVATheme {
                 AplicacionEVA()
             }
         }
@@ -49,234 +67,56 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AplicacionEVA() {
     val registroViewModel: RegistroDiarioViewModel = viewModel()
-    val loginViewModel: LoginViewModel = viewModel()
 
-    var pantallaActual by remember { mutableStateOf("login") }
+    var pantallaActual by remember { mutableStateOf("principal") }
 
-    when (pantallaActual) {
-        "login" -> {
-            PantallaLogin(
-                viewModel = loginViewModel,
-                onLoginExitoso = {
-                    pantallaActual = "inicio"
-                }
-            )
-        }
-
-        "inicio" -> {
-            PantallaInicio(
-                onComenzar = {
-                    pantallaActual = "principal"
-                }
-            )
-        }
-
-        "principal" -> {
-            PantallaPrincipal(
-                onRegistrar = {
-                    pantallaActual = "registro"
-                }
-            )
-        }
-
-        "registro" -> {
-            PantallaBitacora(
-                viewModel = registroViewModel,
-                onRegistroGuardado = {
-                    pantallaActual = "principal"
-                }
-            )
-        }
-    }
-}
-@Composable
-fun PantallaInicio(
-    onComenzar: () -> Unit
-) {
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-
-        Text(
-            text = "EVA",
-            style = MaterialTheme.typography.headlineLarge
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = "Tu ciclo, tu registro"
-        )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Button(
-            onClick = onComenzar
-        ) {
-            Text("Comenzar")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        OutlinedButton(
-            onClick = {
-                // Mas adelante mostraremos informacion sobre EVA
+    AnimatedContent(
+        targetState = pantallaActual,
+        transitionSpec = {
+            fadeIn(animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(300))
+        },
+        label = "NavegacionAnimada"
+    ) { pantalla ->
+        when (pantalla) {
+            "principal" -> {
+                HudPrincipal(
+                    viewModel = registroViewModel,
+                    onIrARegistro = { pantallaActual = "registro" },
+                    onIrACalendario = { pantallaActual = "calendario" },
+                    onIrAEstadisticas = { pantallaActual = "estadisticas" },
+                    onIrAGaleria = { pantallaActual = "galeria" },
+                    onIrAQueEsEva = { pantallaActual = "que_es_eva" }
+                )
             }
-        ) {
-            Text("¿Qué es EVA?")
+            "registro" -> {
+                PantallaBitacora(
+                    viewModel = registroViewModel,
+                    onRegistroGuardado = { pantallaActual = "principal" }
+                )
+            }
+            "calendario" -> {
+                PantallaCalendario(
+                    viewModel = registroViewModel,
+                    onVolver = { pantallaActual = "principal" }
+                )
+            }
+            "estadisticas" -> {
+                PantallaEstadisticas(
+                    viewModel = registroViewModel,
+                    onVolver = { pantallaActual = "principal" }
+                )
+            }
+            "galeria" -> {
+                PantallaGaleria(
+                    viewModel = registroViewModel,
+                    onVolver = { pantallaActual = "principal" }
+                )
+            }
+            "que_es_eva" -> {
+                PantallaQueEsEva (
+                    onVolver = { pantallaActual = "principal" }
+                )
+            }
         }
     }
-}
-
-@Composable
-fun PantallaPrincipal(
-    onRegistrar: () -> Unit
-) {
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-
-        Text(
-            text = "EVA",
-            style = MaterialTheme.typography.headlineLarge
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = "Día 1 del ciclo"
-        )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Button(
-            onClick = onRegistrar,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Registrar observación")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        OutlinedButton(
-            onClick = {
-                // Mas adelante abriremos el calendario
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Calendario")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        OutlinedButton(
-            onClick = {
-                // Mas adelante abriremos la seccion educativa
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Educación")
-        }
-    }
-}
-
-@Composable
-fun PantallaRegistro(
-    onVolver: () -> Unit,
-    onGuardar: () -> Unit
-) {
-
-    var patronSeleccionado by remember {
-        mutableStateOf("")
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-
-        Text(
-            text = "Registrar observación",
-            style = MaterialTheme.typography.headlineMedium
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = "Patrón observado"
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = {
-                patronSeleccionado = "Puntos / No fértil"
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Puntos / No fértil")
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Button(
-            onClick = {
-                patronSeleccionado = "Transición"
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Transición")
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Button(
-            onClick = {
-                patronSeleccionado = "Helecho / Fértil"
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Helecho / Fértil")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        if (patronSeleccionado.isNotEmpty()) {
-
-            Text(
-                text = "Seleccionado: $patronSeleccionado"
-            )
-        }
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Button(
-            onClick = onGuardar,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Guardar")
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedButton(
-            onClick = onVolver,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Volver")
-        }
-    }
-
 }
