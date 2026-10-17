@@ -1,140 +1,88 @@
 package com.example.eva.ui.gallery
 
-
-import android.R
 import android.app.DatePickerDialog
+import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.drawable.Icon
+import android.graphics.BitmapFactory
+import android.graphics.Color as AndroidColor
 import android.net.Uri
-import android.widget.Space
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.launch
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
-
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.example.eva.viewmodel.RegistroDiarioViewModel
-import java.util.Calendar
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.eva.data.Entity.RegistroDiarioEntidad
+import com.example.eva.ui.theme.AmbarTransicion
+import com.example.eva.ui.theme.FucsiaMy
+import com.example.eva.ui.theme.MoradoCiclo
+import com.example.eva.ui.theme.TarjetaLila
+import com.example.eva.ui.theme.VerdeFertil
+
+import com.example.eva.viewmodel.RegistroDiarioViewModel
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Calendar
+import kotlin.math.abs
+data class MuestraSeleccionada(
+    val registro: RegistroDiarioEntidad,
+    val rutaFoto: String,
+    val numeroMuestra: Int
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PantallaGaleria(
     viewModel: RegistroDiarioViewModel,
     onVolver: () -> Unit
-){
+) {
     val contexto = LocalContext.current
     val registros by viewModel.listaRegistros.collectAsState()
 
 
-    val calActual = Calendar.getInstance()
-    val anioActual = calActual.get(Calendar.YEAR)
-    val mesActual = calActual.get(Calendar.MONTH)
-    val diaActual = calActual.get(Calendar.DAY_OF_MONTH)
-    val fechaHoy = String.format("%04d-%02d-%02d", anioActual, mesActual + 1, diaActual)
+    var filtroPatron by remember { mutableStateOf("Todos") }
+    var muestraAmpliada by remember { mutableStateOf<MuestraSeleccionada?>(null) }
 
-    var fechaSeleccionada by remember { mutableStateOf(fechaHoy)}
 
-    val registroDelDia = remember(registros, fechaSeleccionada) {
-        registros.find { it.fecha == fechaSeleccionada }
-    }
-
-    var listaFotosDia by remember(registroDelDia){
-        val rutasGuardadas = registroDelDia?.rutasFotos ?: ""
-        mutableStateOf(
-            if (rutasGuardadas.isBlank()) emptyList()
-            else rutasGuardadas.split(",").filter { it.isNotBlank() }
-        )
-    }
-
-    var mostrarAlertaNitidez by remember {mutableStateOf(false)}
-
-    val datePickerDialog = DatePickerDialog(
-        contexto,
-        { _, anio, mes ,dia  ->
-            fechaSeleccionada = String.format("%04d-%02d-%02d", anio, mes +1, dia)
-        },
-        anioActual,
-        mesActual,
-        diaActual
-    ).apply {
-        datePicker.maxDate = System.currentTimeMillis()
-    }
-
-    fun guardarFotosEnRoom(nuevasRutas: List<String>){
-        listaFotosDia = nuevasRutas
-        val rutasUnidas = nuevasRutas.joinToString(";")
-
-        val registroACtualizado = registroDelDia?.copy(
-            rutasFotos = rutasUnidas
-        )?: RegistroDiarioEntidad(
-            fecha = fechaSeleccionada,
-            patronCristalizacion = "Puntos/No fértil",
-            dolorMenstrual = false,
-            sensibilidad = false,
-            dolorAbdominal = false,
-            tipoFlujo = "Normal",
-            emocion = "Tranquila",
-            temperatura = 36.5f,
-            nivelAnsiedad = 3,
-            clima = "Templado",
-            notasLibres = "",
-            rutasFotos = rutasUnidas
-        )
-        viewModel.guardarRegistro(registroACtualizado)
-    }
-
-    val launcherGaleria = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetMultipleContents()
-    ) { uris: List<Uri> ->
-        if (uris.isNotEmpty()){
-            val nuevas = uris.map { it.toString() }
-            guardarFotosEnRoom(listaFotosDia + nuevas)
-        }
-    }
-
-    val launcherCamara = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicturePreview()
-    ) { bitmap: Bitmap? ->
-        if (bitmap != null){
-            val archivo = File(contexto.filesDir, "muestra_eva_${System.currentTimeMillis()}.jpg")
-            FileOutputStream(archivo).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG,90,out)
-            }
-            if (bitmap.width < 300 || bitmap.height < 300){
-                mostrarAlertaNitidez = true
-            }
-
-            guardarFotosEnRoom(listaFotosDia + archivo.absolutePath)
-        }
+    val diasConFotos = remember(registros, filtroPatron) {
+        registros
+            .filter { it.rutasFotos.isNotBlank() }
+            .filter { filtroPatron == "Todos" || it.patronCristalizacion.contains(filtroPatron, ignoreCase = true) }
+            .sortedByDescending { it.fecha }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Muestras y Fotografías") },
+                title = { Text("Evolución de Muestras", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onVolver) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
             )
         }
     ) { paddingValues ->
@@ -146,172 +94,282 @@ fun PantallaGaleria(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // recomendación diaria
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = "Recomendacion",
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = "Recomendación EVA: Sube la foto de tu muestra todos los días a la misma hora para llevar un registro visual preciso de tu ciclo.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                }
-            }
-            // selector de fecha
-            OutlinedCard(
-                onClick = { datePickerDialog.show() },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.DateRange, contentDescription = "Calendario")
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text("Fecha de las fotografías", style = MaterialTheme.typography.labelMedium)
-                        Text(fechaSeleccionada, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
 
-            // botones de camara y galeria
             Text(
-                text = "Agregar fotografías de la muestra",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                text = "Filtrar evolución por patrón:",
+                style = MaterialTheme.typography.labelLarge,
+                color = MoradoCiclo
             )
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
-                    onClick = { launcherCamara.launch() },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Tomar Foto")
-                }
-
-                OutlinedButton(
-                    onClick = { launcherGaleria.launch("image/*") },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Subir de Galeria")
+                listOf("Todos", "Puntos", "Transición", "Helecho").forEach { opcion ->
+                    FilterChip(
+                        selected = (filtroPatron == opcion),
+                        onClick = { filtroPatron = opcion },
+                        label = { Text(opcion) }
+                    )
                 }
             }
 
-            OutlinedButton(
-                onClick = { mostrarAlertaNitidez = true},
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Default.Warning, contentDescription = "Nitidez", Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Evaluar nitidez de la ultima toma ")
-            }
 
-            Divider()
-
-            // lista fotos guardadas en el día
-            Text(
-                text = "Fotos guardadas en este dia (${listaFotosDia.size}",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-
-            if (listaFotosDia.isEmpty()){
-                Text(
-                    text = "Aún no has subido fotos para el dia $fechaSeleccionada.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+            if (diasConFotos.isEmpty()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = TarjetaLila)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp).fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Default.DateRange, contentDescription = null, tint = MoradoCiclo, modifier = Modifier.size(40.dp))
+                        Text("Sin fotografías en esta categoría", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "Registra tu día y sube una foto desde la Bitácora para ver aquí cómo evoluciona tu patrón a través de los días.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
             } else {
-                listaFotosDia.forEachIndexed { index, ruta ->
-                    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                diasConFotos.forEach { reg ->
+                    val fotosDelDia = reg.rutasFotos.split(",").filter { it.isNotBlank() }
+                    val colorEtiqueta = when {
+                        reg.patronCristalizacion.contains("Helecho") -> VerdeFertil
+                        reg.patronCristalizacion.contains("Transición") -> AmbarTransicion
+                        else -> MoradoCiclo
+                    }
+
+                    ElevatedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.elevatedCardColors(containerColor = Color.White)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Fotografias de muestra #${index + 1}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = ruta.takeLast(35),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    val nuevaLista = listaFotosDia.toMutableStateList().apply { removeAt(index) }
-                                    guardarFotosEnRoom(nuevaLista)
-                                }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = "Eliminar foto",
-                                    tint = MaterialTheme.colorScheme.error
-                                )
+                                Column {
+                                    Text(
+                                        text = "Fecha: ${reg.fecha}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MoradoCiclo
+                                    )
+                                    Text(
+                                        text = "Temp: ${reg.temperatura} °C • Flujo: ${reg.tipoFlujo}",
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+
+                                Surface(
+                                    color = colorEtiqueta.copy(alpha = 0.15f),
+                                    shape = RoundedCornerShape(20.dp)
+                                ) {
+                                    Text(
+                                        text = reg.patronCristalizacion,
+                                        color = colorEtiqueta,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+
+
+                            fotosDelDia.forEachIndexed { index, ruta ->
+                                val bmp = remember(ruta) { cargarBitmapDesdeRuta(contexto, ruta) }
+                                val nitida = remember(bmp) { bmp?.let { esFotoNitida(it) } ?: true }
+
+                                if (bmp != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(200.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                muestraAmpliada = MuestraSeleccionada(reg, ruta, index + 1)
+                                            }
+                                    ) {
+                                        Image(
+                                            bitmap = bmp.asImageBitmap(),
+                                            contentDescription = "Muestra del ${reg.fecha}",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+
+
+                                        Surface(
+                                            color = Color.Black.copy(alpha = 0.65f),
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier
+                                                .align(Alignment.BottomStart)
+                                                .padding(10.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (nitida) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                                    contentDescription = null,
+                                                    tint = if (nitida) Color(0xFF4ADE80) else Color(0xFFF87171),
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text(
+                                                    text = if (nitida) "Muestra #${index + 1} • Toca para ampliar" else "Muestra #${index + 1} (Poca nitidez) • Toca para ver",
+                                                    color = Color.White,
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-
         }
     }
 
-    //alerta nitidez
-    if (mostrarAlertaNitidez) {
+
+    if (muestraAmpliada != null) {
+        val seleccion = muestraAmpliada!!
+        val bmpGrande = remember(seleccion.rutaFoto) { cargarBitmapDesdeRuta(contexto, seleccion.rutaFoto) }
+        val esNitida = remember(bmpGrande) { bmpGrande?.let { esFotoNitida(it) } ?: true }
+
         AlertDialog(
-            onDismissRequest = { mostrarAlertaNitidez = false },
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.Warning,
-                    contentDescription = "Alerta de nitidez",
-                    tint = MaterialTheme.colorScheme.error
-                )
+            onDismissRequest = { muestraAmpliada = null },
+            title = {
+                Column {
+                    Text("Muestra del ${seleccion.registro.fecha}", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Patrón registrado: ${seleccion.registro.patronCristalizacion}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = FucsiaMy
+                    )
+                }
             },
-            title = { Text("Foto poco nítida detectada") },
             text = {
-                Text(
-                    "La imagen capturada no tiene suficiente nitidez o enfoque para distinguir claramente el patrón de cristalización (Puntos, Transición o Helecho).\n\nTe sugerimos limpiar el lente, mejorar la iluminación y repetir la fotografía."
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (bmpGrande != null) {
+                        Image(
+                            bitmap = bmpGrande.asImageBitmap(),
+                            contentDescription = "Foto ampliada",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(320.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.Black)
+                        )
+                    }
+
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = TarjetaLila),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("• Temperatura: ${seleccion.registro.temperatura} °C | Flujo: ${seleccion.registro.tipoFlujo}")
+                            Text(
+                                text = if (esNitida) "✓ Nitidez óptima para distinguir el patrón."
+                                else "⚠️ Baja nitidez o contraste detectado en esta toma.",
+                                color = if (esNitida) VerdeFertil else MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
             },
             confirmButton = {
-                Button(
-                    onClick = {
-                        mostrarAlertaNitidez = false
-                        launcherCamara.launch() // Abre la cámara directo para repetirla
-                    }
-                ) {
-                    Text("Repetir Foto")
+                Button(onClick = { muestraAmpliada = null }) {
+                    Text("Cerrar vista")
                 }
             },
             dismissButton = {
-                OutlinedButton(onClick = { mostrarAlertaNitidez = false }) {
-                    Text("Mantener igual")
+                OutlinedButton(
+                    onClick = {
+
+                        val fotosActuales = seleccion.registro.rutasFotos
+                            .split(",")
+                            .filter { it.isNotBlank() && it != seleccion.rutaFoto }
+                        viewModel.guardarRegistro(
+                            seleccion.registro.copy(rutasFotos = fotosActuales.joinToString(","))
+                        )
+                        muestraAmpliada = null
+                    },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Eliminar foto")
                 }
             }
         )
     }
 }
 
+fun cargarBitmapDesdeRuta(contexto: Context, ruta: String): Bitmap? {
+    return try {
+        val opciones = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val bmp = if (ruta.startsWith("content://")) {
+            val uri = Uri.parse(ruta)
+            contexto.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, opciones)
+            }
+        } else {
+            BitmapFactory.decodeFile(ruta, opciones)
+        }
+        bmp?.copy(Bitmap.Config.ARGB_8888, false)
+    } catch (e: Exception) {
+        null
+    }
+}
 
+fun esFotoNitida(bitmap: Bitmap): Boolean {
+    return try {
+        val ancho = bitmap.width
+        val alto = bitmap.height
+        if (ancho < 10 || alto < 10) return false
+
+        var sumaDiferencias = 0L
+        var muestras = 0
+        val pasoX = (ancho / 20).coerceAtLeast(1)
+        val pasoY = (alto / 20).coerceAtLeast(1)
+
+        for (x in 0 until (ancho - pasoX) step pasoX) {
+            for (y in 0 until (alto - pasoY) step pasoY) {
+                val p1 = bitmap.getPixel(x, y)
+                val p2 = bitmap.getPixel(x + pasoX, y)
+                val p3 = bitmap.getPixel(x, y + pasoY)
+
+                val gris1 = (AndroidColor.red(p1) + AndroidColor.green(p1) + AndroidColor.blue(p1)) / 3
+                val gris2 = (AndroidColor.red(p2) + AndroidColor.green(p2) + AndroidColor.blue(p2)) / 3
+                val gris3 = (AndroidColor.red(p3) + AndroidColor.green(p3) + AndroidColor.blue(p3)) / 3
+
+                sumaDiferencias += abs(gris1 - gris2) + abs(gris1 - gris3)
+                muestras += 2
+            }
+        }
+
+        val promedioContraste = if (muestras > 0) sumaDiferencias.toDouble() / muestras else 0.0
+        promedioContraste >= 8.0
+    } catch (e: Exception) {
+        true
+    }
+}

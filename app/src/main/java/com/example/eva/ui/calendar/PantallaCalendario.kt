@@ -161,6 +161,8 @@ fun PantallaCalendario(
 
     if (registroSeleccionado != null) {
         val reg = registroSeleccionado!!
+        val cantidadFotos = if (reg.rutasFotos.isBlank()) 0 else reg.rutasFotos.split(",").filter { it.isNotBlank() }.size
+
         AlertDialog(
             onDismissRequest = { registroSeleccionado = null },
             title = { Text("Detalle del ${reg.fecha}") },
@@ -170,8 +172,12 @@ fun PantallaCalendario(
                     Text("• Dolor menstrual: ${if (reg.dolorMenstrual) "Sí" else "No"}")
                     Text("• Sensibilidad: ${if (reg.sensibilidad) "Sí" else "No"}")
                     Text("• Dolor abdominal: ${if (reg.dolorAbdominal) "Sí" else "No"}")
+                    Text("• Flujo: ${reg.tipoFlujo}")
+                    Text("• Estado emocional: ${reg.emocion}")
+                    Text("• Clima: ${reg.clima}")
                     Text("• Temperatura: ${reg.temperatura} °C")
                     Text("• Nivel de ansiedad: ${reg.nivelAnsiedad}/10")
+                    Text("• Fotos registradas: $cantidadFotos muestra(s)", fontWeight = FontWeight.Medium)
                     if (reg.notasLibres.isNotBlank()) {
                         Text("• Notas: ${reg.notasLibres}")
                     }
@@ -183,7 +189,6 @@ fun PantallaCalendario(
                 }
             },
             dismissButton = {
-
                 OutlinedButton(
                     onClick = {
                         viewModel.eliminarRegistro(reg.fecha)

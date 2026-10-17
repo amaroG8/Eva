@@ -4,6 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -22,27 +27,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.eva.data.Entity.RegistroDiarioEntidad
+import com.example.eva.data.local.BaseDeDatosEva
 import com.example.eva.ui.auth.PantallaLogin
 import com.example.eva.ui.calendar.PantallaCalendario
 import com.example.eva.ui.diary.PantallaBitacora
 import com.example.eva.ui.gallery.PantallaGaleria
-import com.example.eva.ui.stats.PantallaEstadisticas
+import com.example.eva.ui.home.HudPrincipal
 
-import com.example.eva.ui.theme.EvaTheme
+import com.example.eva.ui.home.PantallaQueEsEva
+import com.example.eva.ui.stats.PantallaEstadisticas
+import com.example.eva.ui.theme.EVATheme
+import com.example.eva.ui.theme.FucsiaMy
+import com.example.eva.ui.theme.MoradoCiclo
+
+
 import com.example.eva.viewmodel.LoginViewModel
 import com.example.eva.viewmodel.RegistroDiarioViewModel
 
 class MainActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         enableEdgeToEdge()
 
         setContent {
-            EvaTheme {
+            EVATheme {
                 AplicacionEVA()
             }
         }
@@ -53,186 +68,55 @@ class MainActivity : ComponentActivity() {
 fun AplicacionEVA() {
     val registroViewModel: RegistroDiarioViewModel = viewModel()
 
-    var pantallaActual by remember {
-        mutableStateOf("inicio")
-    }
+    var pantallaActual by remember { mutableStateOf("principal") }
 
-    when (pantallaActual) {
-
-        "inicio" -> {
-            PantallaInicio(
-                onComenzar = {
-                    pantallaActual = "principal"
-                }
-            )
-        }
-
-        "principal" -> {
-            PantallaPrincipal(
-                onRegistrar = {
-                    pantallaActual = "registro"
-                },
-                onCalendario = {
-                    pantallaActual = "calendario"
-                },
-                onEstadisticas = {
-                    pantallaActual = "estadisticas"
-                },
-                onGaleria = {
-                    pantallaActual = "galeria"
-                }
-            )
-        }
-
-        "registro" -> {
-            PantallaBitacora(
-                viewModel = registroViewModel,
-                onRegistroGuardado = {
-                    pantallaActual = "principal"
-                }
-            )
-        }
-
-        "calendario" -> {
-            PantallaCalendario(
-                viewModel = registroViewModel,
-                onVolver = {
-                    pantallaActual = "principal"
-                }
-            )
-        }
-
-        "estadisticas" -> {
-            PantallaEstadisticas(
-                viewModel = registroViewModel,
-                onVolver = {
-                    pantallaActual = "principal"
-                }
-            )
-        }
-        "galeria" -> {
-            PantallaGaleria(
-                viewModel = registroViewModel,
-                onVolver = {
-                    pantallaActual = "principal"
-                }
-            )
-        }
-    }
-}
-
-@Composable
-fun PantallaInicio(
-    onComenzar: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = "EVA",
-            style = MaterialTheme.typography.headlineLarge
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = "Tu ciclo, tu registro"
-        )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Button(
-            onClick = onComenzar
-        ) {
-            Text("Comenzar")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        OutlinedButton(
-            onClick = {
-                // Información sobre EVA
+    AnimatedContent(
+        targetState = pantallaActual,
+        transitionSpec = {
+            fadeIn(animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(300))
+        },
+        label = "NavegacionAnimada"
+    ) { pantalla ->
+        when (pantalla) {
+            "principal" -> {
+                HudPrincipal(
+                    viewModel = registroViewModel,
+                    onIrARegistro = { pantallaActual = "registro" },
+                    onIrACalendario = { pantallaActual = "calendario" },
+                    onIrAEstadisticas = { pantallaActual = "estadisticas" },
+                    onIrAGaleria = { pantallaActual = "galeria" },
+                    onIrAQueEsEva = { pantallaActual = "que_es_eva" }
+                )
             }
-        ) {
-            Text("¿Qué es EVA?")
+            "registro" -> {
+                PantallaBitacora(
+                    viewModel = registroViewModel,
+                    onRegistroGuardado = { pantallaActual = "principal" }
+                )
+            }
+            "calendario" -> {
+                PantallaCalendario(
+                    viewModel = registroViewModel,
+                    onVolver = { pantallaActual = "principal" }
+                )
+            }
+            "estadisticas" -> {
+                PantallaEstadisticas(
+                    viewModel = registroViewModel,
+                    onVolver = { pantallaActual = "principal" }
+                )
+            }
+            "galeria" -> {
+                PantallaGaleria(
+                    viewModel = registroViewModel,
+                    onVolver = { pantallaActual = "principal" }
+                )
+            }
+            "que_es_eva" -> {
+                PantallaQueEsEva (
+                    onVolver = { pantallaActual = "principal" }
+                )
+            }
         }
-    }
-}
-
-@Composable
-fun PantallaPrincipal(
-    onRegistrar: () -> Unit,
-    onCalendario: () -> Unit,
-    onEstadisticas: () -> Unit,
-    onGaleria: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = "EVA",
-            style = MaterialTheme.typography.headlineLarge
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = "Día del ciclo"
-        )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Button(
-            onClick = onRegistrar,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Registrar observación")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        OutlinedButton(
-            onClick = onCalendario,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Calendario")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        OutlinedButton(
-            onClick = onEstadisticas,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Gráficos y Comparación")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        OutlinedButton(
-            onClick = onGaleria,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Fotografías de Muestras")
-        }
-
-        OutlinedButton(
-            onClick = {
-                // Educación
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Educación")
-        }
-
-
     }
 }
