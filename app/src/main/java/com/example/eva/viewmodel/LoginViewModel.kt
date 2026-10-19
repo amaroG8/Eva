@@ -1,4 +1,3 @@
-
 package com.example.eva.viewmodel
 
 import android.app.Application
@@ -7,20 +6,41 @@ import androidx.lifecycle.viewModelScope
 import com.example.eva.data.Entity.UsuarioEntidad
 import com.example.eva.data.local.BaseDeDatosEva
 import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-class LoginViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
+class LoginViewModel(
+    aplicacion: Application
+) : AndroidViewModel(aplicacion) {
 
-    private val usuarioDao =
-        BaseDeDatosEva.obtenerBaseDeDatos(aplicacion).usuarioDao()
+    private val baseDeDatos =
+        BaseDeDatosEva.obtenerBaseDeDatos(aplicacion)
+
+    private val usuarioDao = baseDeDatos.usuarioDao()
+    private val registroDao = baseDeDatos.registroDiarioDao()
 
     private val _errorLogin = MutableStateFlow<String?>(null)
     val errorLogin: StateFlow<String?> = _errorLogin
 
     private val _mensajeRegistro = MutableStateFlow<String?>(null)
     val mensajeRegistro: StateFlow<String?> = _mensajeRegistro
+
+    var correoUsuarioActual: String? = null
+        private set
+
+    var rolUsuarioActual: String = "USUARIO"
+        private set
+
+    fun restaurarSesion(correo: String?) {
+        correoUsuarioActual = correo
+            ?.trim()
+            ?.lowercase()
+            ?.takeIf { it.isNotBlank() }
+    }
 
     fun validarLogin(
         correo: String,
@@ -35,33 +55,33 @@ class LoginViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
                 return@launch
             }
 
-            val usuario = usuarioDao.obtenerUsuarioPorCorreo(correoLimpio)
+            val usuario =
+                usuarioDao.obtenerUsuarioPorCorreo(correoLimpio)
 
-            if (usuario == null) {
-                _errorLogin.value = "Correo o contraseña incorrectos."
+            if (usuario == null ||
+                !verificarContrasena(contrasena, usuario.contrasena)
+            ) {
+                _errorLogin.value =
+                    "Correo o contraseña incorrectos."
                 return@launch
             }
 
-            val hashIngresado = generarHash(contrasena)
-
-            // Permite validar usuarios antiguos creados antes de este cambio.
-            val contrasenaCorrecta =
-                usuario.contrasena == hashIngresado ||
-                        usuario.contrasena == contrasena
-
-            if (contrasenaCorrecta) {
-                // Actualiza contraseñas antiguas que estaban guardadas en texto.
-                if (usuario.contrasena == contrasena) {
-                    usuarioDao.insertarUsuario(
-                        usuario.copy(contrasena = hashIngresado)
-                    )
-                }
-
-                _errorLogin.value = null
-                onExito()
-            } else {
-                _errorLogin.value = "Correo o contraseña incorrectos."
+            // Actualiza contraseñas antiguas al formato más seguro.
+            if (!usuario.contrasena.startsWith("PBKDF2:")) {
+                usuarioDao.actualizarContrasena(
+                    correoLimpio,
+                    generarHash(contrasena)
+                )
             }
+
+            // Compatibilidad con registros creados por la versión anterior.
+            registroDao.asignarRegistrosAntiguos(usuario.correo)
+
+            correoUsuarioActual = usuario.correo
+            rolUsuarioActual = usuario.rol
+
+            _errorLogin.value = null
+            onExito()
         }
     }
 
@@ -86,7 +106,9 @@ class LoginViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
                 }
 
                 !correoLimpio.matches(
-                    Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
+                    Regex(
+                        "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
+                    )
                 ) -> {
                     _mensajeRegistro.value =
                         "Ingresa un correo electrónico válido."
@@ -112,12 +134,21 @@ class LoginViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
                         UsuarioEntidad(
                             correo = correoLimpio,
                             contrasena = generarHash(contrasena),
-                            nombre = nombreLimpio
+                            nombre = nombreLimpio,
+                            rol = "USUARIO"
                         )
                     )
 
+                    registroDao.asignarRegistrosAntiguos(
+                        correoLimpio
+                    )
+
+                    correoUsuarioActual = correoLimpio
+                    rolUsuarioActual = "USUARIO"
+
                     _mensajeRegistro.value = null
                     _errorLogin.value = null
+
                     onExito()
                 }
             }
@@ -129,12 +160,102 @@ class LoginViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
         _mensajeRegistro.value = null
     }
 
-    private fun generarHash(contrasena: String): String {
-        val bytes = MessageDigest.getInstance("SHA-256")
-            .digest(contrasena.toByteArray(Charsets.UTF_8))
-
-        return bytes.joinToString("") { byte ->
-            "%02x".format(byte)
+    private fun generarHash(
+        contrasena: String
+    ): String {
+        val iteraciones = 120_000
+        val sal = ByteArray(16).also {
+            SecureRandom().nextBytes(it)
         }
+
+        val especificacion = PBEKeySpec(
+            contrasena.toCharArray(),
+            sal,
+            iteraciones,
+            256
+        )
+
+        val hash = SecretKeyFactory
+            .getInstance("PBKDF2WithHmacSHA256")
+            .generateSecret(especificacion)
+            .encoded
+
+        especificacion.clearPassword()
+
+        return "PBKDF2:$iteraciones:${hexadecimal(sal)}:${hexadecimal(hash)}"
+    }
+
+    private fun verificarContrasena(
+        entrada: String,
+        almacenada: String
+    ): Boolean {
+
+        if (almacenada.startsWith("PBKDF2:")) {
+            val partes = almacenada.split(":")
+
+            if (partes.size != 4) return false
+
+            val iteraciones =
+                partes[1].toIntOrNull() ?: return false
+
+            val sal =
+                desdeHexadecimal(partes[2]) ?: return false
+
+            val hashEsperado =
+                desdeHexadecimal(partes[3]) ?: return false
+
+            val especificacion = PBEKeySpec(
+                entrada.toCharArray(),
+                sal,
+                iteraciones,
+                hashEsperado.size * 8
+            )
+
+            val hashEntrada = SecretKeyFactory
+                .getInstance("PBKDF2WithHmacSHA256")
+                .generateSecret(especificacion)
+                .encoded
+
+            especificacion.clearPassword()
+
+            return MessageDigest.isEqual(
+                hashEsperado,
+                hashEntrada
+            )
+        }
+
+        // Compatibilidad con las contraseñas de versiones anteriores.
+        val shaAnterior = MessageDigest
+            .getInstance("SHA-256")
+            .digest(entrada.toByteArray(Charsets.UTF_8))
+            .joinToString("") {
+                "%02x".format(it)
+            }
+
+        return almacenada == shaAnterior ||
+                almacenada == entrada
+    }
+
+    private fun hexadecimal(
+        bytes: ByteArray
+    ): String {
+        return bytes.joinToString("") {
+            "%02x".format(it)
+        }
+    }
+
+    private fun desdeHexadecimal(
+        texto: String
+    ): ByteArray? {
+        if (texto.length % 2 != 0) return null
+
+        return runCatching {
+            ByteArray(texto.length / 2) { indice ->
+                texto.substring(
+                    indice * 2,
+                    indice * 2 + 2
+                ).toInt(16).toByte()
+            }
+        }.getOrNull()
     }
 }

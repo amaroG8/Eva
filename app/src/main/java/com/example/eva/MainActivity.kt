@@ -1,6 +1,7 @@
 
 package com.example.eva
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +23,7 @@ import com.example.eva.ui.auth.PantallaLogin
 import com.example.eva.ui.auth.PantallaRegistro
 import com.example.eva.ui.calendar.PantallaCalendario
 import com.example.eva.ui.diary.PantallaBitacora
+import com.example.eva.ui.diary.PantallaCiclo
 import com.example.eva.ui.gallery.PantallaGaleria
 import com.example.eva.ui.home.HudPrincipal
 import com.example.eva.ui.home.PantallaInstrucciones
@@ -30,8 +33,10 @@ import com.example.eva.viewmodel.LoginViewModel
 import com.example.eva.viewmodel.RegistroDiarioViewModel
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         enableEdgeToEdge()
 
         setContent {
@@ -44,29 +49,59 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AplicacionEVA() {
+
     val context = LocalContext.current
 
     val preferencias = remember {
-        context.getSharedPreferences("eva_sesion", android.content.Context.MODE_PRIVATE)
+        context.getSharedPreferences(
+            "eva_sesion",
+            Context.MODE_PRIVATE
+        )
     }
 
     val loginViewModel: LoginViewModel = viewModel()
     val registroViewModel: RegistroDiarioViewModel = viewModel()
 
     var sesionIniciada by remember {
-        mutableStateOf(preferencias.getBoolean("sesion_iniciada", false))
+        mutableStateOf(
+            preferencias.getBoolean("sesion_iniciada", false)
+        )
+    }
+
+    val correoGuardado = remember {
+        preferencias.getString("correo_usuario", null)
+    }
+
+    LaunchedEffect(correoGuardado) {
+        loginViewModel.restaurarSesion(correoGuardado)
+        registroViewModel.establecerUsuario(correoGuardado)
     }
 
     var pantallaActual by remember {
         mutableStateOf(
-            if (sesionIniciada) "principal" else "login"
+            if (sesionIniciada && !correoGuardado.isNullOrBlank()) {
+                "principal"
+            } else {
+                "login"
+            }
         )
     }
 
     fun guardarSesion() {
+
+        val correo = loginViewModel.correoUsuarioActual
+
+        if (correo.isNullOrBlank()) {
+            pantallaActual = "login"
+            return
+        }
+
         preferencias.edit()
             .putBoolean("sesion_iniciada", true)
+            .putString("correo_usuario", correo)
             .apply()
+
+        registroViewModel.establecerUsuario(correo)
 
         sesionIniciada = true
         pantallaActual = "principal"
@@ -75,16 +110,23 @@ fun AplicacionEVA() {
     AnimatedContent(
         targetState = pantallaActual,
         transitionSpec = {
-            fadeIn(animationSpec = tween(250)) togetherWith
-                    fadeOut(animationSpec = tween(250))
+            fadeIn(
+                animationSpec = tween(250)
+            ) togetherWith fadeOut(
+                animationSpec = tween(250)
+            )
         },
         label = "NavegacionEVA"
     ) { pantalla ->
+
         when (pantalla) {
+
             "login" -> {
                 PantallaLogin(
                     viewModel = loginViewModel,
-                    onLoginExitoso = { guardarSesion() },
+                    onLoginExitoso = {
+                        guardarSesion()
+                    },
                     onIrARegistro = {
                         loginViewModel.limpiarMensajes()
                         pantallaActual = "registro"
@@ -95,7 +137,9 @@ fun AplicacionEVA() {
             "registro" -> {
                 PantallaRegistro(
                     viewModel = loginViewModel,
-                    onRegistroExitoso = { guardarSesion() },
+                    onRegistroExitoso = {
+                        guardarSesion()
+                    },
                     onVolverLogin = {
                         loginViewModel.limpiarMensajes()
                         pantallaActual = "login"
@@ -120,6 +164,18 @@ fun AplicacionEVA() {
                     },
                     onIrAQueEsEva = {
                         pantallaActual = "instrucciones"
+                    },
+                    onIrACiclo = {
+                        pantallaActual = "ciclo"
+                    }
+                )
+            }
+
+            "ciclo" -> {
+                PantallaCiclo(
+                    viewModel = registroViewModel,
+                    onVolver = {
+                        pantallaActual = "principal"
                     }
                 )
             }
