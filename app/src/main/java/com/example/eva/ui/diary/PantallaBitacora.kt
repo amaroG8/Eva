@@ -67,8 +67,8 @@ fun PantallaBitacora(
 
     var patronSeleccionado by remember(registroExistente) {
         mutableStateOf(
-            if (registroExistente?.patronCristalizacion == "Método Sintotérmico") "Puntos/No fértil"
-            else registroExistente?.patronCristalizacion ?: "Puntos/No fértil"
+            if (registroExistente?.patronCristalizacion == "Método Sintotérmico") "Sin helechos visibles"
+            else registroExistente?.patronCristalizacion ?: "Sin helechos visibles"
         )
     }
     var dolorMenstrual by remember(registroExistente) { mutableStateOf(registroExistente?.dolorMenstrual ?: false) }
@@ -200,10 +200,10 @@ fun PantallaBitacora(
                         )
 
                         val opcionesPatron =
-                            listOf("Puntos/No fértil", "Transición", "Helecho/Fértil")
-                        Row(
+                            listOf("Sin helechos visibles", "Patrón de helechos", "Patrón de helechos marcados")
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             opcionesPatron.forEach { patron ->
                                 FilterChip(

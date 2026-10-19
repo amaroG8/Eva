@@ -87,22 +87,22 @@ fun PantallaEstadisticas(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         val total = listaMesActual.size.coerceAtLeast(1)
-                        val cantHelecho = listaMesActual.count { it.patronCristalizacion == "Helecho/Fértil" }
-                        val cantTransicion = listaMesActual.count { it.patronCristalizacion == "Transición" }
-                        val cantPuntos = listaMesActual.count { it.patronCristalizacion == "Puntos/No fértil" }
+                        val cantHelecho = listaMesActual.count { it.patronCristalizacion == "Patrón de helechos marcados" }
+                        val cantTransicion = listaMesActual.count { it.patronCristalizacion == "Patrón de helechos" }
+                        val cantPuntos = listaMesActual.count { it.patronCristalizacion == "Sin helechos visibles" }
 
                         BarraGrafico(
-                            etiqueta = "Helecho / Fértil ($cantHelecho días)",
+                            etiqueta = "Patrón de helechos marcados ($cantHelecho días)",
                             proporcion = cantHelecho.toFloat() / total,
                             color = MaterialTheme.colorScheme.primary
                         )
                         BarraGrafico(
-                            etiqueta = "Transición ($cantTransicion días)",
+                            etiqueta = "Patrón de helechos ($cantTransicion días)",
                             proporcion = cantTransicion.toFloat() / total,
                             color = MaterialTheme.colorScheme.tertiary
                         )
                         BarraGrafico(
-                            etiqueta = "Puntos / No fértil ($cantPuntos días)",
+                            etiqueta = "Sin helechos visibles ($cantPuntos días)",
                             proporcion = cantPuntos.toFloat() / total,
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -245,15 +245,15 @@ fun TarjetaResumenMes(
             Divider()
             Text("• Días registrados: ${registrosMes.size}", style = MaterialTheme.typography.bodySmall)
             Text(
-                "• Días Helecho: ${registrosMes.count { it.patronCristalizacion == "Helecho/Fértil" }}",
+                "• Días con helechos marcados: ${registrosMes.count { it.patronCristalizacion == "Patrón de helechos marcados" }}",
                 style = MaterialTheme.typography.bodySmall
             )
             Text(
-                "• Días Transición: ${registrosMes.count { it.patronCristalizacion == "Transición" }}",
+                "• Días con patrón de helechos: ${registrosMes.count { it.patronCristalizacion == "Patrón de helechos" }}",
                 style = MaterialTheme.typography.bodySmall
             )
             Text(
-                "• Días Puntos: ${registrosMes.count { it.patronCristalizacion == "Puntos/No fértil" }}",
+                "• Días sin helechos visibles: ${registrosMes.count { it.patronCristalizacion == "Sin helechos visibles" }}",
                 style = MaterialTheme.typography.bodySmall
             )
             Text(

@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.eva.data.Entity.RegistroDiarioEntidad
 import com.example.eva.ui.theme.*
+import com.example.eva.viewmodel.EducacionViewModel
 import com.example.eva.viewmodel.RegistroDiarioViewModel
 import java.util.Calendar
 
@@ -48,12 +49,16 @@ fun EncabezadoLogoEva() {
 @Composable
 fun HudPrincipal(
     viewModel: RegistroDiarioViewModel,
+    educacionViewModel: EducacionViewModel,
     onIrARegistro: () -> Unit,
     onIrACalendario: () -> Unit,
     onIrAEstadisticas: () -> Unit,
     onIrAGaleria: () -> Unit,
     onIrAQueEsEva: () -> Unit,
-    onIrACiclo: () -> Unit
+    onIrACiclo: () -> Unit,
+    esAdministrador: Boolean,
+    onIrAAdministrarEducacion: () -> Unit,
+    onCerrarSesion: () -> Unit
 ) {
     val registros by viewModel.listaRegistros.collectAsState()
     var tabSeleccionado by remember { mutableStateOf(0) }
@@ -74,6 +79,11 @@ fun HudPrincipal(
         topBar = {
             TopAppBar(
                 title = { EncabezadoLogoEva() },
+                actions = {
+                    IconButton(onClick = onCerrarSesion) {
+                        Icon(Icons.Default.Logout, contentDescription = "Cerrar sesión")
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = FondoLavanda
                 )
@@ -135,10 +145,16 @@ fun HudPrincipal(
                     onIrAGaleria = onIrAGaleria,
                     onIrAEstadisticas = onIrAEstadisticas,
                     onIrAQueEsEva = onIrAQueEsEva,
-                    onIrACiclo = onIrACiclo
+                    onIrACiclo = onIrACiclo,
+                    esAdministrador = esAdministrador,
+                    onIrAAdministrarEducacion = onIrAAdministrarEducacion
                 )
             } else {
-                SeccionEducativaAnimada()
+                SeccionEducativaAnimada(
+                    viewModel = educacionViewModel,
+                    esAdministrador = esAdministrador,
+                    onIrAAdministrarEducacion = onIrAAdministrarEducacion
+                )
             }
         }
     }
@@ -153,7 +169,9 @@ fun ContenidoHudDia(
     onIrAGaleria: () -> Unit,
     onIrAEstadisticas: () -> Unit,
     onIrAQueEsEva: () -> Unit,
-    onIrACiclo: () -> Unit
+    onIrACiclo: () -> Unit,
+    esAdministrador: Boolean,
+    onIrAAdministrarEducacion: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -162,6 +180,25 @@ fun ContenidoHudDia(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        if (esAdministrador) {
+            OutlinedCard(
+                onClick = onIrAAdministrarEducacion,
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.outlinedCardColors(containerColor = TarjetaLila)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = null, tint = MoradoCiclo)
+                    Column {
+                        Text("Editar contenido educativo", fontWeight = FontWeight.Bold, color = MoradoCiclo)
+                        Text("Administrar artículos de Educación", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -455,20 +492,16 @@ fun PantallaQueEsEva(onVolver: () -> Unit) {
 }
 
 @Composable
-fun SeccionEducativaAnimada() {
-    var tarjetaAbierta by remember { mutableStateOf<Int?>(0) }
-
-    val temas = listOf(
-        "Patrones de Cristalización" to
-                "• Puntos: Infértil.\n• Transición: Ventana fértil.\n• Helecho: Máxima fertilidad.",
-        "Método Sintotérmico" to
-                "Puedes registrar solo tu Temperatura Basal y flujo cervical si hoy no usaste el lente EVA."
-    )
+fun SeccionEducativaAnimada(
+    viewModel: EducacionViewModel,
+    esAdministrador: Boolean,
+    onIrAAdministrarEducacion: () -> Unit
+) {
+    val articulos by viewModel.articulos.collectAsState()
+    var tarjetaAbierta by remember { mutableStateOf<Int?>(null) }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
+        modifier = Modifier.fillMaxSize().padding(16.dp)
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -478,15 +511,28 @@ fun SeccionEducativaAnimada() {
             fontWeight = FontWeight.Bold
         )
 
-        temas.forEachIndexed { index, (titulo, contenido) ->
-            val abierto = tarjetaAbierta == index
+        if (esAdministrador) {
+            Button(
+                onClick = onIrAAdministrarEducacion,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = MoradoCiclo)
+            ) {
+                Icon(Icons.Default.Edit, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Editar contenido educativo")
+            }
+        }
 
+        if (articulos.isEmpty()) {
+            Text("Aún no hay artículos educativos disponibles.")
+        }
+
+        articulos.forEach { articulo ->
+            val abierto = tarjetaAbierta == articulo.id
             Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        tarjetaAbierta = if (abierto) null else index
-                    },
+                modifier = Modifier.fillMaxWidth().clickable {
+                    tarjetaAbierta = if (abierto) null else articulo.id
+                },
                 colors = CardDefaults.cardColors(
                     containerColor = if (abierto) TarjetaRosa else TarjetaLila
                 )
@@ -498,25 +544,20 @@ fun SeccionEducativaAnimada() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            titulo,
+                            articulo.titulo,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f)
                         )
-
                         Icon(
-                            imageVector = if (abierto) {
-                                Icons.Default.KeyboardArrowUp
-                            } else {
-                                Icons.Default.KeyboardArrowDown
-                            },
+                            imageVector = if (abierto) Icons.Default.KeyboardArrowUp
+                            else Icons.Default.KeyboardArrowDown,
                             contentDescription = null,
                             tint = FucsiaMy
                         )
                     }
-
                     AnimatedVisibility(visible = abierto) {
                         Text(
-                            contenido,
+                            articulo.contenido,
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(top = 12.dp)
                         )

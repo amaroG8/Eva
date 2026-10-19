@@ -1,11 +1,9 @@
 package com.example.eva.data.Entity
 
 import androidx.room.Entity
-import androidx.room.PrimaryKey
 
-@Entity(tableName = "registros_diarios")
+@Entity(tableName = "registros_diarios", primaryKeys = ["fecha", "correoUsuario"])
 data class RegistroDiarioEntidad(
-    @PrimaryKey
     val fecha: String,
 
     val patronCristalizacion: String,
