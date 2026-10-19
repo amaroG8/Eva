@@ -75,7 +75,9 @@ fun PantallaLogin(
             Image(
                 painter = painterResource(id = R.drawable.logo_eva),
                 contentDescription = "Logo de EVA",
-                modifier = Modifier.size(112.dp)
+                modifier = Modifier
+                    .size(110.dp)
+                    .padding(bottom = 16.dp)
             )
 
             Spacer(modifier = Modifier.height(8.dp))

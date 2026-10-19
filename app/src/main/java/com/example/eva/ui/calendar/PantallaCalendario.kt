@@ -126,9 +126,9 @@ fun PantallaCalendario(
 
                         // Asignamos color según el patrón registrado (RF-15)
                         val colorFondo = when (registroDia?.patronCristalizacion) {
-                            "Helecho/Fértil" -> MaterialTheme.colorScheme.primaryContainer
-                            "Transición" -> MaterialTheme.colorScheme.tertiaryContainer
-                            "Puntos/No fértil" -> MaterialTheme.colorScheme.secondaryContainer
+                            "Sin helechos visibles" -> MaterialTheme.colorScheme.primaryContainer
+                            "Patrón de helechos" -> MaterialTheme.colorScheme.tertiaryContainer
+                            "Patrón de helechos marcado" -> MaterialTheme.colorScheme.secondaryContainer
                             else -> Color.Transparent
                         }
 

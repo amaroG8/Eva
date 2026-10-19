@@ -104,7 +104,7 @@ fun PantallaGaleria(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf("Todos", "Puntos", "Transición", "Helecho").forEach { opcion ->
+                listOf("Todos", "Sin helechos", "Helechos", "Helechos marcados").forEach { opcion ->
                     FilterChip(
                         selected = (filtroPatron == opcion),
                         onClick = { filtroPatron = opcion },
@@ -136,8 +136,8 @@ fun PantallaGaleria(
                 diasConFotos.forEach { reg ->
                     val fotosDelDia = reg.rutasFotos.split(",").filter { it.isNotBlank() }
                     val colorEtiqueta = when {
-                        reg.patronCristalizacion.contains("Helecho") -> VerdeFertil
-                        reg.patronCristalizacion.contains("Transición") -> AmbarTransicion
+                        reg.patronCristalizacion.contains("Helechos") -> VerdeFertil
+                        reg.patronCristalizacion.contains("Helechos marcados") -> AmbarTransicion
                         else -> MoradoCiclo
                     }
 
