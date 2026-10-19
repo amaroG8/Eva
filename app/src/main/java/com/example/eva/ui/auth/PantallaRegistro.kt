@@ -1,6 +1,7 @@
 
 package com.example.eva.ui.auth
 
+import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -33,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -56,6 +60,8 @@ fun PantallaRegistro(
     var mostrarContrasena by remember { mutableStateOf(false) }
 
     val mensaje by viewModel.mensajeRegistro.collectAsState()
+    val contexto = LocalContext.current
+    val esDepuracion = (contexto.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -65,6 +71,7 @@ fun PantallaRegistro(
             modifier = Modifier
                 .fillMaxSize()
                 .background(FondoLavanda)
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -121,6 +128,15 @@ fun PantallaRegistro(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp)
                     )
+
+                    if (esDepuracion) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "Pruebas: usa amaro@admin.com para crear una cuenta administradora en este teléfono.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MoradoCiclo
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
 

@@ -1,6 +1,7 @@
 package com.example.eva.viewmodel
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.eva.data.Entity.UsuarioEntidad
@@ -35,11 +36,22 @@ class LoginViewModel(
     var rolUsuarioActual: String = "USUARIO"
         private set
 
-    fun restaurarSesion(correo: String?) {
-        correoUsuarioActual = correo
-            ?.trim()
-            ?.lowercase()
-            ?.takeIf { it.isNotBlank() }
+    suspend fun restaurarSesion(correo: String?): Boolean {
+        val correoNormalizado = correo?.trim()?.lowercase()
+        if (correoNormalizado.isNullOrBlank()) return false
+
+        val usuario = usuarioDao.obtenerUsuarioPorCorreo(correoNormalizado)
+            ?: return false
+
+        correoUsuarioActual = usuario.correo
+        rolUsuarioActual = usuario.rol
+        return true
+    }
+
+    fun cerrarSesion() {
+        correoUsuarioActual = null
+        rolUsuarioActual = "USUARIO"
+        limpiarMensajes()
     }
 
     fun validarLogin(
@@ -130,12 +142,22 @@ class LoginViewModel(
                 }
 
                 else -> {
+                    // SOLO para probar en un teléfono con APK de depuración.
+                    // No se habilita en versiones release ni sirve como autorización de producción.
+                    val esDepuracion = (getApplication<Application>().applicationInfo.flags and
+                            ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                    val rolNuevo = if (esDepuracion && correoLimpio == "amaro@admin.com") {
+                        "ADMIN"
+                    } else {
+                        "USUARIO"
+                    }
+
                     usuarioDao.insertarUsuario(
                         UsuarioEntidad(
                             correo = correoLimpio,
                             contrasena = generarHash(contrasena),
                             nombre = nombreLimpio,
-                            rol = "USUARIO"
+                            rol = rolNuevo
                         )
                     )
 
@@ -144,7 +166,7 @@ class LoginViewModel(
                     )
 
                     correoUsuarioActual = correoLimpio
-                    rolUsuarioActual = "USUARIO"
+                    rolUsuarioActual = rolNuevo
 
                     _mensajeRegistro.value = null
                     _errorLogin.value = null
