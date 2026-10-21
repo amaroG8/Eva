@@ -142,8 +142,7 @@ class LoginViewModel(
                 }
 
                 else -> {
-                    // SOLO para probar en un teléfono con APK de depuración.
-                    // No se habilita en versiones release ni sirve como autorización de producción.
+
                     val esDepuracion = (getApplication<Application>().applicationInfo.flags and
                             ApplicationInfo.FLAG_DEBUGGABLE) != 0
                     val rolNuevo = if (esDepuracion && correoLimpio == "amaro@admin.com") {
