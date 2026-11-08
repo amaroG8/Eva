@@ -23,14 +23,26 @@ class EducacionViewModel(aplicacion: Application) : AndroidViewModel(aplicacion)
             emptyList()
         )
 
-    fun guardarArticulo(id: Int?, titulo: String, contenido: String) {
+    fun guardarArticulo(
+        id: Int?,
+        titulo: String,
+        contenido: String,
+        categoria: String,
+        resumen: String,
+        imagenRuta: String,
+        publicado: Boolean
+    ) {
         if (titulo.isBlank() || contenido.isBlank()) return
 
         viewModelScope.launch {
             val articulo = ArticuloEducativoEntidad(
                 id = id ?: 0,
                 titulo = titulo.trim(),
-                contenido = contenido.trim()
+                contenido = contenido.trim(),
+                categoria = categoria,
+                resumen = resumen.trim(),
+                imagenRuta = imagenRuta,
+                publicado = publicado
             )
             if (id == null) articuloDao.insertarArticulo(articulo)
             else articuloDao.actualizarArticulo(articulo)

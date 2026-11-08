@@ -123,7 +123,7 @@ fun PantallaCalendario(
                         val registroDia = mapaRegistros[fechaStr]
                         val numeroDia = fechaStr.takeLast(2).toInt()
 
-                        // Asignamos color según el patrón registrado (RF-15)
+
                         val colorFondo = when (registroDia?.patronCristalizacion) {
                             "Sin helechos visibles" -> MaterialTheme.colorScheme.secondaryContainer
                             "Patrón de helechos" -> MaterialTheme.colorScheme.tertiaryContainer
@@ -173,7 +173,6 @@ fun PantallaCalendario(
                     Text("• Dolor abdominal: ${if (reg.dolorAbdominal) "Sí" else "No"}")
                     Text("• Flujo: ${reg.tipoFlujo}")
                     Text("• Estado emocional: ${reg.emocion}")
-                    Text("• Clima: ${reg.clima}")
                     Text("• Temperatura: ${reg.temperatura} °C")
                     Text("• Nivel de ansiedad: ${reg.nivelAnsiedad}/10")
                     Text("• Fotos registradas: $cantidadFotos muestra(s)", fontWeight = FontWeight.Medium)
