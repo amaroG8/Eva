@@ -22,8 +22,6 @@ data class RegistroDiarioEntidad(
 
     val nivelAnsiedad: Int,
 
-    val clima: String,
-
     val notasLibres: String,
 
     val rutasFotos: String,

@@ -497,73 +497,9 @@ fun SeccionEducativaAnimada(
     esAdministrador: Boolean,
     onIrAAdministrarEducacion: () -> Unit
 ) {
-    val articulos by viewModel.articulos.collectAsState()
-    var tarjetaAbierta by remember { mutableStateOf<Int?>(null) }
-
-    Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(
-            "Educación EVA",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
-
-        if (esAdministrador) {
-            Button(
-                onClick = onIrAAdministrarEducacion,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = MoradoCiclo)
-            ) {
-                Icon(Icons.Default.Edit, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Editar contenido educativo")
-            }
-        }
-
-        if (articulos.isEmpty()) {
-            Text("Aún no hay artículos educativos disponibles.")
-        }
-
-        articulos.forEach { articulo ->
-            val abierto = tarjetaAbierta == articulo.id
-            Card(
-                modifier = Modifier.fillMaxWidth().clickable {
-                    tarjetaAbierta = if (abierto) null else articulo.id
-                },
-                colors = CardDefaults.cardColors(
-                    containerColor = if (abierto) TarjetaRosa else TarjetaLila
-                )
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            articulo.titulo,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            imageVector = if (abierto) Icons.Default.KeyboardArrowUp
-                            else Icons.Default.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = FucsiaMy
-                        )
-                    }
-                    AnimatedVisibility(visible = abierto) {
-                        Text(
-                            articulo.contenido,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(top = 12.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
+    com.example.eva.ui.education.PantallaEducacion(
+        viewModel = viewModel,
+        esAdministrador = esAdministrador,
+        onIrAAdministrarEducacion = onIrAAdministrarEducacion
+    )
 }
