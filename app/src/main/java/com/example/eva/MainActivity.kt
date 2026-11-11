@@ -1,3 +1,4 @@
+
 package com.example.eva
 
 import android.content.Context
@@ -10,19 +11,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.eva.ui.PantallaSplash
 import com.example.eva.ui.admin.PantallaAdministrador
 import com.example.eva.ui.auth.PantallaLogin
 import com.example.eva.ui.auth.PantallaRegistro
@@ -37,37 +34,65 @@ import com.example.eva.ui.theme.EVATheme
 import com.example.eva.viewmodel.EducacionViewModel
 import com.example.eva.viewmodel.LoginViewModel
 import com.example.eva.viewmodel.RegistroDiarioViewModel
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
         setContent {
-            EVATheme { AplicacionEVA() }
+            EVATheme {
+                AplicacionEVA()
+            }
         }
     }
 }
 
 @Composable
 fun AplicacionEVA() {
+
     val context = LocalContext.current
+
     val preferencias = remember {
-        context.getSharedPreferences("eva_sesion", Context.MODE_PRIVATE)
+        context.getSharedPreferences(
+            "eva_sesion",
+            Context.MODE_PRIVATE
+        )
     }
 
     val loginViewModel: LoginViewModel = viewModel()
     val registroViewModel: RegistroDiarioViewModel = viewModel()
     val educacionViewModel: EducacionViewModel = viewModel()
 
-    var pantallaActual by remember { mutableStateOf("cargando") }
+    // SPLASH INICIAL
+    var pantallaActual by remember {
+        mutableStateOf("splash")
+    }
 
     LaunchedEffect(Unit) {
-        val correo = preferencias.getString("correo_usuario", null)
-        val activa = preferencias.getBoolean("sesion_iniciada", false)
-        val restaurada = activa && loginViewModel.restaurarSesion(correo)
+
+        // Mostrar splash durante 2 segundos
+        delay(2000)
+
+        // Comprobar sesión guardada
+        val correo = preferencias.getString(
+            "correo_usuario",
+            null
+        )
+
+        val activa = preferencias.getBoolean(
+            "sesion_iniciada",
+            false
+        )
+
+        val restaurada =
+            activa && loginViewModel.restaurarSesion(correo)
 
         if (restaurada) {
-            registroViewModel.establecerUsuario(loginViewModel.correoUsuarioActual)
+            registroViewModel.establecerUsuario(
+                loginViewModel.correoUsuarioActual
+            )
             pantallaActual = "principal"
         } else {
             preferencias.edit().clear().apply()
@@ -79,21 +104,27 @@ fun AplicacionEVA() {
 
     fun guardarSesion() {
         val correo = loginViewModel.correoUsuarioActual
+
         if (correo.isNullOrBlank()) {
             pantallaActual = "login"
             return
         }
+
         preferencias.edit()
             .putBoolean("sesion_iniciada", true)
             .putString("correo_usuario", correo)
             .apply()
+
         registroViewModel.establecerUsuario(correo)
         pantallaActual = "principal"
     }
 
     fun cerrarSesion() {
-        preferencias.edit().remove("sesion_iniciada")
-            .remove("correo_usuario").apply()
+        preferencias.edit()
+            .remove("sesion_iniciada")
+            .remove("correo_usuario")
+            .apply()
+
         loginViewModel.cerrarSesion()
         registroViewModel.establecerUsuario(null)
         pantallaActual = "login"
@@ -102,19 +133,24 @@ fun AplicacionEVA() {
     AnimatedContent(
         targetState = pantallaActual,
         transitionSpec = {
-            fadeIn(animationSpec = tween(250)) togetherWith
-                    fadeOut(animationSpec = tween(250))
+            fadeIn(
+                animationSpec = tween(400)
+            ) togetherWith fadeOut(
+                animationSpec = tween(400)
+            )
         },
         label = "NavegacionEVA"
     ) { pantalla ->
+
         when (pantalla) {
-            "cargando" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+
+            "splash" -> PantallaSplash()
 
             "login" -> PantallaLogin(
                 viewModel = loginViewModel,
-                onLoginExitoso = { guardarSesion() },
+                onLoginExitoso = {
+                    guardarSesion()
+                },
                 onIrARegistro = {
                     loginViewModel.limpiarMensajes()
                     pantallaActual = "registro"
@@ -123,7 +159,9 @@ fun AplicacionEVA() {
 
             "registro" -> PantallaRegistro(
                 viewModel = loginViewModel,
-                onRegistroExitoso = { guardarSesion() },
+                onRegistroExitoso = {
+                    guardarSesion()
+                },
                 onVolverLogin = {
                     loginViewModel.limpiarMensajes()
                     pantallaActual = "login"
@@ -134,8 +172,12 @@ fun AplicacionEVA() {
                 if (loginViewModel.rolUsuarioActual == "ADMIN") {
                     PantallaAdministrador(
                         viewModel = educacionViewModel,
-                        onVolver = { pantallaActual = "principal" },
-                        onCerrarSesion = { cerrarSesion() }
+                        onVolver = {
+                            pantallaActual = "principal"
+                        },
+                        onCerrarSesion = {
+                            cerrarSesion()
+                        }
                     )
                 }
             }
@@ -143,44 +185,73 @@ fun AplicacionEVA() {
             "principal" -> HudPrincipal(
                 viewModel = registroViewModel,
                 educacionViewModel = educacionViewModel,
-                onIrARegistro = { pantallaActual = "registro_diario" },
-                onIrACalendario = { pantallaActual = "calendario" },
-                onIrAEstadisticas = { pantallaActual = "estadisticas" },
-                onIrAGaleria = { pantallaActual = "galeria" },
-                onIrAQueEsEva = { pantallaActual = "instrucciones" },
-                onIrACiclo = { pantallaActual = "ciclo" },
-                esAdministrador = loginViewModel.rolUsuarioActual == "ADMIN",
-                onIrAAdministrarEducacion = { pantallaActual = "administrador" },
-                onCerrarSesion = { cerrarSesion() }
+                onIrARegistro = {
+                    pantallaActual = "registro_diario"
+                },
+                onIrACalendario = {
+                    pantallaActual = "calendario"
+                },
+                onIrAEstadisticas = {
+                    pantallaActual = "estadisticas"
+                },
+                onIrAGaleria = {
+                    pantallaActual = "galeria"
+                },
+                onIrAQueEsEva = {
+                    pantallaActual = "instrucciones"
+                },
+                onIrACiclo = {
+                    pantallaActual = "ciclo"
+                },
+                esAdministrador =
+                    loginViewModel.rolUsuarioActual == "ADMIN",
+                onIrAAdministrarEducacion = {
+                    pantallaActual = "administrador"
+                },
+                onCerrarSesion = {
+                    cerrarSesion()
+                }
             )
 
             "ciclo" -> PantallaCiclo(
                 viewModel = registroViewModel,
-                onVolver = { pantallaActual = "principal" }
+                onVolver = {
+                    pantallaActual = "principal"
+                }
             )
 
             "registro_diario" -> PantallaBitacora(
                 viewModel = registroViewModel,
-                onRegistroGuardado = { pantallaActual = "principal" }
+                onRegistroGuardado = {
+                    pantallaActual = "principal"
+                }
             )
 
             "calendario" -> PantallaCalendario(
                 viewModel = registroViewModel,
-                onVolver = { pantallaActual = "principal" }
+                onVolver = {
+                    pantallaActual = "principal"
+                }
             )
 
             "estadisticas" -> PantallaEstadisticas(
                 viewModel = registroViewModel,
-                onVolver = { pantallaActual = "principal" }
+                onVolver = {
+                    pantallaActual = "principal"
+                }
             )
 
             "galeria" -> PantallaGaleria(
                 viewModel = registroViewModel,
-                onVolver = { pantallaActual = "principal" }
+                onVolver = {
+                    pantallaActual = "principal"
+                }
             )
 
             "instrucciones" -> PantallaInstrucciones(
-                onVolver = { pantallaActual = "principal" }
+                onVolver = {
+                    pantallaActual = "principal"
+                }
             )
         }
     }
