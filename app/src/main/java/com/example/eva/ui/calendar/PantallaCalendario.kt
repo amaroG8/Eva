@@ -82,14 +82,13 @@ fun PantallaCalendario(
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ){
-                ColorCalendario(color = MaterialTheme.colorScheme.primaryContainer, texto = "Helecho/Fértil")
-                ColorCalendario(color = MaterialTheme.colorScheme.tertiaryContainer, texto = "Transición")
-                ColorCalendario(color = MaterialTheme.colorScheme.secondaryContainer, texto = "Puntos/No fértil")
+                ColorCalendario(color = MaterialTheme.colorScheme.primaryContainer, texto = "Patrón de helechos marcados")
+                ColorCalendario(color = MaterialTheme.colorScheme.tertiaryContainer, texto = "Patrón de helechos")
+                ColorCalendario(color = MaterialTheme.colorScheme.secondaryContainer, texto = "Sin helechos visibles")
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -124,11 +123,11 @@ fun PantallaCalendario(
                         val registroDia = mapaRegistros[fechaStr]
                         val numeroDia = fechaStr.takeLast(2).toInt()
 
-                        // Asignamos color según el patrón registrado (RF-15)
+
                         val colorFondo = when (registroDia?.patronCristalizacion) {
-                            "Helecho/Fértil" -> MaterialTheme.colorScheme.primaryContainer
-                            "Transición" -> MaterialTheme.colorScheme.tertiaryContainer
-                            "Puntos/No fértil" -> MaterialTheme.colorScheme.secondaryContainer
+                            "Sin helechos visibles" -> MaterialTheme.colorScheme.secondaryContainer
+                            "Patrón de helechos" -> MaterialTheme.colorScheme.tertiaryContainer
+                            "Patrón de helechos marcados" -> MaterialTheme.colorScheme.primaryContainer
                             else -> Color.Transparent
                         }
 
@@ -174,7 +173,6 @@ fun PantallaCalendario(
                     Text("• Dolor abdominal: ${if (reg.dolorAbdominal) "Sí" else "No"}")
                     Text("• Flujo: ${reg.tipoFlujo}")
                     Text("• Estado emocional: ${reg.emocion}")
-                    Text("• Clima: ${reg.clima}")
                     Text("• Temperatura: ${reg.temperatura} °C")
                     Text("• Nivel de ansiedad: ${reg.nivelAnsiedad}/10")
                     Text("• Fotos registradas: $cantidadFotos muestra(s)", fontWeight = FontWeight.Medium)
