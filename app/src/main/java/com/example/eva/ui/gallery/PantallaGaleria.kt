@@ -69,7 +69,7 @@ fun PantallaGaleria(
     val diasConFotos = remember(registros, filtroPatron) {
         registros
             .filter { it.rutasFotos.isNotBlank() }
-            .filter { filtroPatron == "Todos" || it.patronCristalizacion.contains(filtroPatron, ignoreCase = true) }
+            .filter { filtroPatron == "Todos" || it.patronCristalizacion == filtroPatron }
             .sortedByDescending { it.fecha }
     }
 
@@ -100,11 +100,11 @@ fun PantallaGaleria(
                 style = MaterialTheme.typography.labelLarge,
                 color = MoradoCiclo
             )
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf("Todos", "Puntos", "Transición", "Helecho").forEach { opcion ->
+                listOf("Todos", "Sin helechos visibles", "Patrón de helechos", "Patrón de helechos marcados").forEach { opcion ->
                     FilterChip(
                         selected = (filtroPatron == opcion),
                         onClick = { filtroPatron = opcion },
@@ -135,9 +135,9 @@ fun PantallaGaleria(
             } else {
                 diasConFotos.forEach { reg ->
                     val fotosDelDia = reg.rutasFotos.split(",").filter { it.isNotBlank() }
-                    val colorEtiqueta = when {
-                        reg.patronCristalizacion.contains("Helecho") -> VerdeFertil
-                        reg.patronCristalizacion.contains("Transición") -> AmbarTransicion
+                    val colorEtiqueta = when (reg.patronCristalizacion) {
+                        "Patrón de helechos marcados" -> VerdeFertil
+                        "Patrón de helechos" -> AmbarTransicion
                         else -> MoradoCiclo
                     }
 

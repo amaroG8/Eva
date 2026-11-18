@@ -2,15 +2,9 @@ package com.example.eva.ui.home
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -19,19 +13,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.eva.data.Entity.RegistroDiarioEntidad
-
 import com.example.eva.ui.theme.*
+import com.example.eva.viewmodel.EducacionViewModel
 import com.example.eva.viewmodel.RegistroDiarioViewModel
 import java.util.Calendar
 
@@ -39,9 +27,13 @@ import java.util.Calendar
 fun EncabezadoLogoEva() {
     Row(verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(id = com.example.eva.R.drawable.logo_eva),
+            painter = androidx.compose.ui.res.painterResource(
+                id = com.example.eva.R.drawable.logo_eva
+            ),
             contentDescription = "Logo",
-            modifier = Modifier.height(50.dp).padding(end = 8.dp)
+            modifier = Modifier
+                .height(50.dp)
+                .padding(end = 8.dp)
         )
 
         Text(
@@ -57,11 +49,16 @@ fun EncabezadoLogoEva() {
 @Composable
 fun HudPrincipal(
     viewModel: RegistroDiarioViewModel,
+    educacionViewModel: EducacionViewModel,
     onIrARegistro: () -> Unit,
     onIrACalendario: () -> Unit,
     onIrAEstadisticas: () -> Unit,
     onIrAGaleria: () -> Unit,
-    onIrAQueEsEva: () -> Unit
+    onIrAQueEsEva: () -> Unit,
+    onIrACiclo: () -> Unit,
+    esAdministrador: Boolean,
+    onIrAAdministrarEducacion: () -> Unit,
+    onCerrarSesion: () -> Unit
 ) {
     val registros by viewModel.listaRegistros.collectAsState()
     var tabSeleccionado by remember { mutableStateOf(0) }
@@ -73,14 +70,22 @@ fun HudPrincipal(
         cal.get(Calendar.MONTH) + 1,
         cal.get(Calendar.DAY_OF_MONTH)
     )
-    val registroHoy = remember(registros) { registros.find { it.fecha == fechaHoy } }
+
+    val registroHoy = remember(registros) {
+        registros.find { it.fecha == fechaHoy }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { EncabezadoLogoEva() },
+                actions = {
+                    IconButton(onClick = onCerrarSesion) {
+                        Icon(Icons.Default.Logout, contentDescription = "Cerrar sesión")
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    FondoLavanda
+                    containerColor = FondoLavanda
                 )
             )
         },
@@ -89,35 +94,48 @@ fun HudPrincipal(
                 NavigationBarItem(
                     selected = tabSeleccionado == 0,
                     onClick = { tabSeleccionado = 0 },
-                    icon = { Icon(Icons.Default.Home, contentDescription = "Inicio") },
+                    icon = {
+                        Icon(Icons.Default.Home, contentDescription = "Inicio")
+                    },
                     label = { Text("Inicio") }
                 )
+
                 NavigationBarItem(
                     selected = false,
                     onClick = onIrACalendario,
-                    icon = { Icon(Icons.Default.DateRange, contentDescription = "Calendario") },
+                    icon = {
+                        Icon(Icons.Default.DateRange, contentDescription = "Calendario")
+                    },
                     label = { Text("Calendario") }
                 )
+
                 NavigationBarItem(
                     selected = false,
                     onClick = onIrAEstadisticas,
-                    icon = { Icon(Icons.Default.Info, contentDescription = "Progreso") },
+                    icon = {
+                        Icon(Icons.Default.Info, contentDescription = "Progreso")
+                    },
                     label = { Text("Progreso") }
                 )
+
                 NavigationBarItem(
                     selected = tabSeleccionado == 1,
                     onClick = { tabSeleccionado = 1 },
-                    icon = { Icon(Icons.Default.Star, contentDescription = "Educación") },
+                    icon = {
+                        Icon(Icons.Default.Star, contentDescription = "Educación")
+                    },
                     label = { Text("Educación") }
                 )
             }
         }
     ) { paddingValues ->
+
         AnimatedContent(
             targetState = tabSeleccionado,
             modifier = Modifier.padding(paddingValues),
             label = "TabAnimado"
         ) { tab ->
+
             if (tab == 0) {
                 ContenidoHudDia(
                     fechaHoy = fechaHoy,
@@ -126,10 +144,17 @@ fun HudPrincipal(
                     onIrARegistro = onIrARegistro,
                     onIrAGaleria = onIrAGaleria,
                     onIrAEstadisticas = onIrAEstadisticas,
-                    onIrAQueEsEva = onIrAQueEsEva
+                    onIrAQueEsEva = onIrAQueEsEva,
+                    onIrACiclo = onIrACiclo,
+                    esAdministrador = esAdministrador,
+                    onIrAAdministrarEducacion = onIrAAdministrarEducacion
                 )
             } else {
-                SeccionEducativaAnimada()
+                SeccionEducativaAnimada(
+                    viewModel = educacionViewModel,
+                    esAdministrador = esAdministrador,
+                    onIrAAdministrarEducacion = onIrAAdministrarEducacion
+                )
             }
         }
     }
@@ -143,7 +168,10 @@ fun ContenidoHudDia(
     onIrARegistro: () -> Unit,
     onIrAGaleria: () -> Unit,
     onIrAEstadisticas: () -> Unit,
-    onIrAQueEsEva: () -> Unit
+    onIrAQueEsEva: () -> Unit,
+    onIrACiclo: () -> Unit,
+    esAdministrador: Boolean,
+    onIrAAdministrarEducacion: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -152,11 +180,32 @@ fun ContenidoHudDia(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        if (esAdministrador) {
+            OutlinedCard(
+                onClick = onIrAAdministrarEducacion,
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.outlinedCardColors(containerColor = TarjetaLila)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = null, tint = MoradoCiclo)
+                    Column {
+                        Text("Editar contenido educativo", fontWeight = FontWeight.Bold, color = MoradoCiclo)
+                        Text("Administrar artículos de Educación", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = TarjetaRosa)
+            colors = CardDefaults.cardColors(
+                containerColor = TarjetaRosa
+            )
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -174,25 +223,49 @@ fun ContenidoHudDia(
                             fontWeight = FontWeight.Bold,
                             color = MoradoCiclo
                         )
+
                         Text(
-                            text = if (registroHoy != null) "Estado: Día registrado ✓" else "Estado: Pendiente de registrar",
+                            text = if (registroHoy != null) {
+                                "Estado: Día registrado ✓"
+                            } else {
+                                "Estado: Pendiente de registrar"
+                            },
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (registroHoy != null) VerdeFertil else FucsiaMy,
+                            color = if (registroHoy != null) {
+                                VerdeFertil
+                            } else {
+                                FucsiaMy
+                            },
                             fontWeight = FontWeight.SemiBold
                         )
                     }
+
                     Icon(
-                        imageVector = if (registroHoy != null) Icons.Default.CheckCircle else Icons.Default.Edit,
+                        imageVector = if (registroHoy != null) {
+                            Icons.Default.CheckCircle
+                        } else {
+                            Icons.Default.Edit
+                        },
                         contentDescription = null,
-                        tint = if (registroHoy != null) VerdeFertil else FucsiaMy,
+                        tint = if (registroHoy != null) {
+                            VerdeFertil
+                        } else {
+                            FucsiaMy
+                        },
                         modifier = Modifier.size(32.dp)
                     )
                 }
 
-                // Si ya registró hoy, muestra el resumen directo aquí
                 AnimatedVisibility(visible = registroHoy != null) {
                     registroHoy?.let { reg ->
-                        val cantFotos = if (reg.rutasFotos.isBlank()) 0 else reg.rutasFotos.split(",").filter { it.isNotBlank() }.size
+                        val cantFotos = if (reg.rutasFotos.isBlank()) {
+                            0
+                        } else {
+                            reg.rutasFotos.split(",")
+                                .filter { it.isNotBlank() }
+                                .size
+                        }
+
                         Surface(
                             color = Color.White,
                             shape = RoundedCornerShape(12.dp),
@@ -202,8 +275,13 @@ fun ContenidoHudDia(
                                 modifier = Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("• Método/Patrón: ${reg.patronCristalizacion}", fontWeight = FontWeight.SemiBold)
-                                Text("• Temperatura: ${reg.temperatura} °C | Flujo: ${reg.tipoFlujo}")
+                                Text(
+                                    "• Método/Patrón: ${reg.patronCristalizacion}",
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    "• Temperatura: ${reg.temperatura} °C | Flujo: ${reg.tipoFlujo}"
+                                )
                                 Text("• Fotografías guardadas hoy: $cantFotos")
                             }
                         }
@@ -215,56 +293,33 @@ fun ContenidoHudDia(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = FucsiaMy),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = FucsiaMy
+                    ),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Icon(Icons.Default.AddCircle, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
+
                     Text(
-                        text = if (registroHoy != null) "Editar Registro y Fotos de Hoy" else "Registrar Datos y Foto de Hoy",
+                        text = if (registroHoy != null) {
+                            "Editar Registro y Fotos de Hoy"
+                        } else {
+                            "Registrar Datos y Foto de Hoy"
+                        },
                         fontWeight = FontWeight.Bold
                     )
                 }
             }
         }
 
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            ElevatedCard(
-                onClick = onIrAGaleria,
-                modifier = Modifier.weight(1f),
-                colors = CardDefaults.elevatedCardColors(containerColor = Color.White)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Icon(Icons.Default.AccountBox, contentDescription = null, tint = FucsiaMy)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Evolución de Fotos", fontWeight = FontWeight.Bold)
-                    Text("Comparar muestras por día", style = MaterialTheme.typography.labelSmall)
-                }
-            }
-
-            ElevatedCard(
-                onClick = onIrAEstadisticas,
-                modifier = Modifier.weight(1f),
-                colors = CardDefaults.elevatedCardColors(containerColor = Color.White)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Icon(Icons.Default.Info, contentDescription = null, tint = MoradoCiclo)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Mi Progreso", fontWeight = FontWeight.Bold)
-                    Text("$totalRegistros días registrados", style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }
-
-        // --- 3. TARJETA "¿QUÉ ES EVA?" (LLEVA A LA PÁGINA PARA TUS COMPAÑEROS) ---
+        // Acceso al seguimiento del ciclo menstrual
         OutlinedCard(
-            onClick = onIrAQueEsEva,
+            onClick = onIrACiclo,
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.outlinedCardColors(containerColor = TarjetaLila)
+            colors = CardDefaults.outlinedCardColors(
+                containerColor = TarjetaLila
+            )
         ) {
             Row(
                 modifier = Modifier
@@ -273,20 +328,135 @@ fun ContenidoHudDia(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Info, contentDescription = null, tint = MoradoCiclo)
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.DateRange,
+                        contentDescription = null,
+                        tint = MoradoCiclo
+                    )
+
                     Spacer(modifier = Modifier.width(12.dp))
+
                     Column {
-                        Text("¿Qué es EVA?", fontWeight = FontWeight.Bold, color = MoradoCiclo)
-                        Text("Conoce cómo funciona el dispositivo y la app", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            "Mi ciclo menstrual",
+                            fontWeight = FontWeight.Bold,
+                            color = MoradoCiclo
+                        )
+                        Text(
+                            "Guardar el inicio y consultar el día del ciclo",
+                            style = MaterialTheme.typography.labelSmall
+                        )
                     }
                 }
-                Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Ir", tint = FucsiaMy)
+
+                Icon(
+                    Icons.Default.KeyboardArrowRight,
+                    contentDescription = "Abrir ciclo",
+                    tint = FucsiaMy
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ElevatedCard(
+                onClick = onIrAGaleria,
+                modifier = Modifier.weight(1f),
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = Color.White
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Icon(
+                        Icons.Default.AccountBox,
+                        contentDescription = null,
+                        tint = FucsiaMy
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Evolución de Fotos", fontWeight = FontWeight.Bold)
+                    Text(
+                        "Comparar muestras por día",
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+
+            ElevatedCard(
+                onClick = onIrAEstadisticas,
+                modifier = Modifier.weight(1f),
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = Color.White
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Icon(
+                        Icons.Default.Info,
+                        contentDescription = null,
+                        tint = MoradoCiclo
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Mi Progreso", fontWeight = FontWeight.Bold)
+                    Text(
+                        "$totalRegistros días registrados",
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+        }
+
+        OutlinedCard(
+            onClick = onIrAQueEsEva,
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.outlinedCardColors(
+                containerColor = TarjetaLila
+            )
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        Icons.Default.Info,
+                        contentDescription = null,
+                        tint = MoradoCiclo
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column {
+                        Text(
+                            "¿Qué es EVA?",
+                            fontWeight = FontWeight.Bold,
+                            color = MoradoCiclo
+                        )
+                        Text(
+                            "Conoce cómo funciona el dispositivo y la app",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+
+                Icon(
+                    Icons.Default.KeyboardArrowRight,
+                    contentDescription = "Ir",
+                    tint = FucsiaMy
+                )
             }
         }
     }
 }
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -297,7 +467,10 @@ fun PantallaQueEsEva(onVolver: () -> Unit) {
                 title = { Text("¿Qué es EVA?") },
                 navigationIcon = {
                     IconButton(onClick = onVolver) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
+                        Icon(
+                            Icons.Default.ArrowBack,
+                            contentDescription = "Volver"
+                        )
                     }
                 }
             )
@@ -319,47 +492,14 @@ fun PantallaQueEsEva(onVolver: () -> Unit) {
 }
 
 @Composable
-fun SeccionEducativaAnimada() {
-    var tarjetaAbierta by remember { mutableStateOf<Int?>(0) }
-    val temas = listOf(
-        "Patrones de Cristalización" to "• Puntos: Infértil.\n• Transición: Ventana fértil.\n• Helecho: Máxima fertilidad.",
-        "Método Sintotérmico" to "Puedes registrar solo tu Temperatura Basal y flujo cervical si hoy no usaste el lente EVA."
+fun SeccionEducativaAnimada(
+    viewModel: EducacionViewModel,
+    esAdministrador: Boolean,
+    onIrAAdministrarEducacion: () -> Unit
+) {
+    com.example.eva.ui.education.PantallaEducacion(
+        viewModel = viewModel,
+        esAdministrador = esAdministrador,
+        onIrAAdministrarEducacion = onIrAAdministrarEducacion
     )
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text("Educación EVA", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        temas.forEachIndexed { index, (titulo, contenido) ->
-            val abierto = (tarjetaAbierta == index)
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { tarjetaAbierta = if (abierto) null else index },
-                colors = CardDefaults.cardColors(containerColor = if (abierto) TarjetaRosa else TarjetaLila)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(titulo, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Icon(
-                            imageVector = if (abierto) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = FucsiaMy
-                        )
-                    }
-                    AnimatedVisibility(visible = abierto) {
-                        Text(contenido, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
-                    }
-                }
-            }
-        }
-    }
 }
