@@ -58,6 +58,7 @@ fun HudPrincipal(
     onIrACiclo: () -> Unit,
     esAdministrador: Boolean,
     onIrAAdministrarEducacion: () -> Unit,
+    onAbrirPrivacidad: () -> Unit,
     onCerrarSesion: () -> Unit
 ) {
     val registros by viewModel.listaRegistros.collectAsState()
@@ -80,6 +81,12 @@ fun HudPrincipal(
             TopAppBar(
                 title = { EncabezadoLogoEva() },
                 actions = {
+                    IconButton(onClick = onAbrirPrivacidad) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = "Privacidad y estadísticas"
+                        )
+                    }
                     IconButton(onClick = onCerrarSesion) {
                         Icon(Icons.Default.Logout, contentDescription = "Cerrar sesión")
                     }
