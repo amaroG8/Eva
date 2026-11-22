@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.eva.data.local.PreferenciasEstadisticas
 import com.example.eva.network.RetrofitClient
 import com.example.eva.ui.PantallaSplash
 import com.example.eva.ui.admin.PantallaAdministrador
@@ -31,6 +32,7 @@ import com.example.eva.ui.diary.PantallaCiclo
 import com.example.eva.ui.gallery.PantallaGaleria
 import com.example.eva.ui.home.HudPrincipal
 import com.example.eva.ui.home.PantallaInstrucciones
+import com.example.eva.ui.privacy.PreferenciaEstadisticasDialog
 import com.example.eva.ui.stats.PantallaEstadisticas
 import com.example.eva.ui.theme.EVATheme
 import com.example.eva.viewmodel.EducacionViewModel
@@ -85,6 +87,11 @@ fun AplicacionEVA() {
     val registroViewModel: RegistroDiarioViewModel = viewModel()
     val educacionViewModel: EducacionViewModel = viewModel()
 
+    // Preferencias de participación en estadísticas
+    val preferenciasEstadisticas = remember(context) {
+        PreferenciasEstadisticas(context)
+    }
+
     // SPLASH INICIAL
     var pantallaActual by remember {
         mutableStateOf("splash")
@@ -119,6 +126,35 @@ fun AplicacionEVA() {
             loginViewModel.cerrarSesion()
             registroViewModel.establecerUsuario(null)
             pantallaActual = "login"
+        }
+    }
+    // Preferencia guardada para la cuenta actual
+    val correoPrivacidad = loginViewModel.correoUsuarioActual
+
+    var decisionEstadisticas by remember(correoPrivacidad) {
+        mutableStateOf<Boolean?>(
+            correoPrivacidad?.let {
+                preferenciasEstadisticas.obtenerDecision(it)
+            }
+        )
+    }
+
+    var mostrarPreferenciaEstadisticas by remember(correoPrivacidad) {
+        mutableStateOf(false)
+    }
+
+// Mostrar aviso si el usuario no ha respondido
+    LaunchedEffect(
+        pantallaActual,
+        correoPrivacidad,
+        decisionEstadisticas
+    ) {
+        if (
+            pantallaActual == "principal" &&
+            correoPrivacidad != null &&
+            decisionEstadisticas == null
+        ) {
+            mostrarPreferenciaEstadisticas = true
         }
     }
 
@@ -230,6 +266,9 @@ fun AplicacionEVA() {
                 onIrAAdministrarEducacion = {
                     pantallaActual = "administrador"
                 },
+                onAbrirPrivacidad = {
+                    mostrarPreferenciaEstadisticas = true
+                },
                 onCerrarSesion = {
                     cerrarSesion()
                 }
@@ -273,6 +312,28 @@ fun AplicacionEVA() {
             "instrucciones" -> PantallaInstrucciones(
                 onVolver = {
                     pantallaActual = "principal"
+                }
+            )
+        }
+        if (
+            pantallaActual == "principal" &&
+            mostrarPreferenciaEstadisticas &&
+            correoPrivacidad != null
+        ) {
+            PreferenciaEstadisticasDialog(
+                decisionActual = decisionEstadisticas,
+
+                onGuardar = { participar ->
+                    preferenciasEstadisticas.guardarDecision(
+                        correoPrivacidad,
+                        participar
+                    )
+                    decisionEstadisticas = participar
+                    mostrarPreferenciaEstadisticas = false
+                },
+
+                onCerrar = {
+                    mostrarPreferenciaEstadisticas = false
                 }
             )
         }
