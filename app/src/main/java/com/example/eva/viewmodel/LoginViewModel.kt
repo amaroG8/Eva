@@ -1,11 +1,15 @@
+
 package com.example.eva.viewmodel
 
 import android.app.Application
-import android.content.pm.ApplicationInfo
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.eva.data.Entity.UsuarioEntidad
 import com.example.eva.data.local.BaseDeDatosEva
+import com.example.eva.network.RetrofitClient
+import com.example.eva.network.dto.LoginRequest
+import com.example.eva.network.dto.RegistroRequest
+import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
@@ -38,6 +42,7 @@ class LoginViewModel(
 
     suspend fun restaurarSesion(correo: String?): Boolean {
         val correoNormalizado = correo?.trim()?.lowercase()
+
         if (correoNormalizado.isNullOrBlank()) return false
 
         val usuario = usuarioDao.obtenerUsuarioPorCorreo(correoNormalizado)
@@ -45,6 +50,7 @@ class LoginViewModel(
 
         correoUsuarioActual = usuario.correo
         rolUsuarioActual = usuario.rol
+
         return true
     }
 
@@ -54,12 +60,14 @@ class LoginViewModel(
         limpiarMensajes()
     }
 
+    // INICIO DE SESION EN AWS
     fun validarLogin(
         correo: String,
         contrasena: String,
         onExito: () -> Unit
     ) {
         viewModelScope.launch {
+
             val correoLimpio = correo.trim().lowercase()
 
             if (correoLimpio.isBlank() || contrasena.isBlank()) {
@@ -67,36 +75,74 @@ class LoginViewModel(
                 return@launch
             }
 
-            val usuario =
-                usuarioDao.obtenerUsuarioPorCorreo(correoLimpio)
-
-            if (usuario == null ||
-                !verificarContrasena(contrasena, usuario.contrasena)
-            ) {
-                _errorLogin.value =
-                    "Correo o contraseña incorrectos."
-                return@launch
-            }
-
-            // Actualiza contraseñas antiguas al formato más seguro.
-            if (!usuario.contrasena.startsWith("PBKDF2:")) {
-                usuarioDao.actualizarContrasena(
-                    correoLimpio,
-                    generarHash(contrasena)
+            try {
+                val respuesta = RetrofitClient.api.iniciarSesion(
+                    LoginRequest(
+                        correo = correoLimpio,
+                        password = contrasena
+                    )
                 )
+
+                if (!respuesta.isSuccessful) {
+                    _errorLogin.value = when (respuesta.code()) {
+                        401 -> "Correo o contraseña incorrectos."
+                        400 -> "Los datos ingresados no son válidos."
+                        else -> "No se pudo iniciar sesión. Inténtalo nuevamente."
+                    }
+                    return@launch
+                }
+
+                val datosUsuario = respuesta.body()
+
+                if (datosUsuario == null) {
+                    _errorLogin.value = "El servidor devolvió una respuesta vacía."
+                    return@launch
+                }
+
+                val usuarioLocal =
+                    usuarioDao.obtenerUsuarioPorCorreo(correoLimpio)
+
+                if (usuarioLocal == null) {
+                    usuarioDao.insertarUsuario(
+                        UsuarioEntidad(
+                            correo = datosUsuario.correo,
+                            contrasena = generarHash(contrasena),
+                            nombre = datosUsuario.nombre,
+                            rol = "USUARIO"
+                        )
+                    )
+                }
+
+                val usuarioGuardado =
+                    usuarioDao.obtenerUsuarioPorCorreo(correoLimpio)
+
+                if (usuarioGuardado == null) {
+                    _errorLogin.value =
+                        "No se pudieron guardar los datos del usuario."
+                    return@launch
+                }
+
+                registroDao.asignarRegistrosAntiguos(usuarioGuardado.correo)
+
+                correoUsuarioActual = usuarioGuardado.correo
+                rolUsuarioActual = usuarioGuardado.rol
+
+                _errorLogin.value = null
+                _mensajeRegistro.value = null
+
+                onExito()
+
+            } catch (e: IOException) {
+                _errorLogin.value =
+                    "No se pudo conectar con el servidor. Revisa tu conexión a Internet."
+            } catch (e: Exception) {
+                _errorLogin.value =
+                    "Ocurrió un error al iniciar sesión. Inténtalo nuevamente."
             }
-
-            // Compatibilidad con registros creados por la versión anterior.
-            registroDao.asignarRegistrosAntiguos(usuario.correo)
-
-            correoUsuarioActual = usuario.correo
-            rolUsuarioActual = usuario.rol
-
-            _errorLogin.value = null
-            onExito()
         }
     }
 
+    // REGISTRO DE USUARIOS EN AWS
     fun registrarUsuario(
         nombre: String,
         correo: String,
@@ -105,6 +151,7 @@ class LoginViewModel(
         onExito: () -> Unit
     ) {
         viewModelScope.launch {
+
             val nombreLimpio = nombre.trim()
             val correoLimpio = correo.trim().lowercase()
 
@@ -113,8 +160,10 @@ class LoginViewModel(
                         correoLimpio.isBlank() ||
                         contrasena.isBlank() ||
                         confirmarContrasena.isBlank() -> {
+
                     _mensajeRegistro.value =
                         "Completa todos los campos."
+                    return@launch
                 }
 
                 !correoLimpio.matches(
@@ -122,56 +171,84 @@ class LoginViewModel(
                         "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
                     )
                 ) -> {
+
                     _mensajeRegistro.value =
                         "Ingresa un correo electrónico válido."
+                    return@launch
                 }
 
                 contrasena.length < 8 -> {
                     _mensajeRegistro.value =
                         "La contraseña debe tener al menos 8 caracteres."
+                    return@launch
                 }
 
                 contrasena != confirmarContrasena -> {
                     _mensajeRegistro.value =
                         "Las contraseñas no coinciden."
+                    return@launch
                 }
 
                 usuarioDao.obtenerUsuarioPorCorreo(correoLimpio) != null -> {
                     _mensajeRegistro.value =
                         "Ya existe una cuenta con ese correo."
+                    return@launch
                 }
+            }
 
-                else -> {
+            try {
+                // Enviar los datos al backend.
+                val respuesta = RetrofitClient.api.registrarUsuario(
+                    RegistroRequest(
+                        nombre = nombreLimpio,
+                        correo = correoLimpio,
+                        password = contrasena
+                    )
+                )
 
-                    val esDepuracion = (getApplication<Application>().applicationInfo.flags and
-                            ApplicationInfo.FLAG_DEBUGGABLE) != 0
-                    val rolNuevo = if (esDepuracion && correoLimpio == "amaro@admin.com") {
-                        "ADMIN"
-                    } else {
-                        "USUARIO"
+                if (!respuesta.isSuccessful) {
+                    _mensajeRegistro.value = when (respuesta.code()) {
+                        409 -> "Ya existe una cuenta con ese correo."
+                        400 -> "Los datos ingresados no son válidos."
+                        else -> "No se pudo registrar la cuenta. Inténtalo nuevamente."
                     }
-
-                    usuarioDao.insertarUsuario(
-                        UsuarioEntidad(
-                            correo = correoLimpio,
-                            contrasena = generarHash(contrasena),
-                            nombre = nombreLimpio,
-                            rol = rolNuevo
-                        )
-                    )
-
-                    registroDao.asignarRegistrosAntiguos(
-                        correoLimpio
-                    )
-
-                    correoUsuarioActual = correoLimpio
-                    rolUsuarioActual = rolNuevo
-
-                    _mensajeRegistro.value = null
-                    _errorLogin.value = null
-
-                    onExito()
+                    return@launch
                 }
+
+                val datosUsuario = respuesta.body()
+
+                if (datosUsuario == null) {
+                    _mensajeRegistro.value =
+                        "El servidor devolvió una respuesta vacía."
+                    return@launch
+                }
+
+                // Guardar el usuario en Room después de registrarlo en AWS.
+                usuarioDao.insertarUsuario(
+                    UsuarioEntidad(
+                        correo = datosUsuario.correo,
+                        contrasena = generarHash(contrasena),
+                        nombre = datosUsuario.nombre,
+                        rol = "USUARIO"
+                    )
+                )
+
+                registroDao.asignarRegistrosAntiguos(correoLimpio)
+
+                correoUsuarioActual = correoLimpio
+                rolUsuarioActual = "USUARIO"
+
+                _mensajeRegistro.value = null
+                _errorLogin.value = null
+
+                onExito()
+
+            } catch (e: IOException) {
+                _mensajeRegistro.value =
+                    "No se pudo conectar con el servidor. Revisa tu conexión a Internet."
+            } catch (e: Exception) {
+                _mensajeRegistro.value =
+                    "Ocurrió un error al registrar la cuenta. Inténtalo nuevamente."
             }
         }
     }
@@ -181,10 +258,9 @@ class LoginViewModel(
         _mensajeRegistro.value = null
     }
 
-    private fun generarHash(
-        contrasena: String
-    ): String {
+    private fun generarHash(contrasena: String): String {
         val iteraciones = 120_000
+
         val sal = ByteArray(16).also {
             SecureRandom().nextBytes(it)
         }
@@ -206,77 +282,9 @@ class LoginViewModel(
         return "PBKDF2:$iteraciones:${hexadecimal(sal)}:${hexadecimal(hash)}"
     }
 
-    private fun verificarContrasena(
-        entrada: String,
-        almacenada: String
-    ): Boolean {
-
-        if (almacenada.startsWith("PBKDF2:")) {
-            val partes = almacenada.split(":")
-
-            if (partes.size != 4) return false
-
-            val iteraciones =
-                partes[1].toIntOrNull() ?: return false
-
-            val sal =
-                desdeHexadecimal(partes[2]) ?: return false
-
-            val hashEsperado =
-                desdeHexadecimal(partes[3]) ?: return false
-
-            val especificacion = PBEKeySpec(
-                entrada.toCharArray(),
-                sal,
-                iteraciones,
-                hashEsperado.size * 8
-            )
-
-            val hashEntrada = SecretKeyFactory
-                .getInstance("PBKDF2WithHmacSHA256")
-                .generateSecret(especificacion)
-                .encoded
-
-            especificacion.clearPassword()
-
-            return MessageDigest.isEqual(
-                hashEsperado,
-                hashEntrada
-            )
-        }
-
-        // Compatibilidad con las contraseñas de versiones anteriores.
-        val shaAnterior = MessageDigest
-            .getInstance("SHA-256")
-            .digest(entrada.toByteArray(Charsets.UTF_8))
-            .joinToString("") {
-                "%02x".format(it)
-            }
-
-        return almacenada == shaAnterior ||
-                almacenada == entrada
-    }
-
-    private fun hexadecimal(
-        bytes: ByteArray
-    ): String {
+    private fun hexadecimal(bytes: ByteArray): String {
         return bytes.joinToString("") {
             "%02x".format(it)
         }
-    }
-
-    private fun desdeHexadecimal(
-        texto: String
-    ): ByteArray? {
-        if (texto.length % 2 != 0) return null
-
-        return runCatching {
-            ByteArray(texto.length / 2) { indice ->
-                texto.substring(
-                    indice * 2,
-                    indice * 2 + 2
-                ).toInt(16).toByte()
-            }
-        }.getOrNull()
     }
 }

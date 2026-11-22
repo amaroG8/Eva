@@ -3,6 +3,7 @@ package com.example.eva
 
 import android.content.Context
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.eva.data.local.PreferenciasEstadisticas
+import com.example.eva.network.RetrofitClient
 import com.example.eva.ui.PantallaSplash
 import com.example.eva.ui.admin.PantallaAdministrador
 import com.example.eva.ui.auth.PantallaLogin
@@ -39,6 +41,7 @@ import com.example.eva.viewmodel.RegistroDiarioViewModel
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -55,6 +58,23 @@ class MainActivity : ComponentActivity() {
 fun AplicacionEVA() {
 
     val context = LocalContext.current
+
+    // PRUEBA DE CONEXION CON AWS
+    LaunchedEffect(Unit) {
+        try {
+            val respuesta = RetrofitClient.api.probarConexion()
+
+            if (respuesta.isSuccessful) {
+                val mensaje = respuesta.body()?.string()
+                Log.d("EVA_API", "Conexion exitosa: $mensaje")
+            } else {
+                Log.e("EVA_API", "Error HTTP: ${respuesta.code()}")
+            }
+
+        } catch (e: Exception) {
+            Log.e("EVA_API", "Error de conexion: ${e.message}", e)
+        }
+    }
 
     val preferencias = remember {
         context.getSharedPreferences(
@@ -82,7 +102,7 @@ fun AplicacionEVA() {
         // Mostrar splash durante 2 segundos
         delay(2000)
 
-        // Comprobar sesión guardada
+        // Comprobar sesion guardada
         val correo = preferencias.getString(
             "correo_usuario",
             null
@@ -139,6 +159,7 @@ fun AplicacionEVA() {
     }
 
     fun guardarSesion() {
+
         val correo = loginViewModel.correoUsuarioActual
 
         if (correo.isNullOrBlank()) {
@@ -156,6 +177,7 @@ fun AplicacionEVA() {
     }
 
     fun cerrarSesion() {
+
         preferencias.edit()
             .remove("sesion_iniciada")
             .remove("correo_usuario")
