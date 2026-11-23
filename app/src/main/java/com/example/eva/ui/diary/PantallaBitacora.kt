@@ -28,7 +28,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.eva.data.Entity.RegistroDiarioEntidad
-
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import com.example.eva.ui.gallery.cargarBitmapDesdeRuta
 import com.example.eva.ui.gallery.esFotoNitida
 import com.example.eva.ui.theme.*
@@ -86,6 +89,8 @@ fun PantallaBitacora(
         mutableStateOf(if (rutas.isBlank()) emptyList() else rutas.split(",").filter { it.isNotBlank() })
     }
 
+    var mensajePermiso by remember { mutableStateOf<String?>(null) }
+
     val launcherGaleria = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetMultipleContents()
     ) { uris: List<Uri> ->
@@ -103,6 +108,34 @@ fun PantallaBitacora(
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
             }
             listaFotos = listaFotos + archivo.absolutePath
+        }
+    }
+
+    val permisoGaleria = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_IMAGES
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+
+    val launcherPermisoCamara = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { concedido ->
+        if (concedido) {
+            mensajePermiso = null
+            launcherCamara.launch()
+        } else {
+            mensajePermiso = "Se requiere permiso de cámara para tomar fotografías."
+        }
+    }
+
+    val launcherPermisoGaleria = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { concedido ->
+        if (concedido) {
+            mensajePermiso = null
+            launcherGaleria.launch("image/*")
+        } else {
+            mensajePermiso = "Se requiere permiso de galería para seleccionar imágenes."
         }
     }
 
@@ -223,18 +256,50 @@ fun PantallaBitacora(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Button(
-                                onClick = { launcherCamara.launch() },
+                                onClick = {
+                                    val tienePermiso = ContextCompat.checkSelfPermission(
+                                        contexto,
+                                        Manifest.permission.CAMERA
+                                    ) == PackageManager.PERMISSION_GRANTED
+
+                                    if (tienePermiso) {
+                                        mensajePermiso = null
+                                        launcherCamara.launch()
+                                    } else {
+                                        launcherPermisoCamara.launch(Manifest.permission.CAMERA)
+                                    }
+                                },
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = FucsiaMy)
                             ) {
                                 Text("Tomar Foto")
                             }
                             OutlinedButton(
-                                onClick = { launcherGaleria.launch("image/*") },
+                                onClick = {
+                                    val tienePermiso = ContextCompat.checkSelfPermission(
+                                        contexto,
+                                        permisoGaleria
+                                    ) == PackageManager.PERMISSION_GRANTED
+
+                                    if (tienePermiso) {
+                                        mensajePermiso = null
+                                        launcherGaleria.launch("image/*")
+                                    } else {
+                                        launcherPermisoGaleria.launch(permisoGaleria)
+                                    }
+                                },
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text("Subir Galería")
                             }
+                        }
+
+                        mensajePermiso?.let { aviso ->
+                            Text(
+                                text = aviso,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
                         }
 
                         if (listaFotos.isNotEmpty()) {
