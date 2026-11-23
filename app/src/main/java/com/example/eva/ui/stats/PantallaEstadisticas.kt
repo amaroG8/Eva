@@ -1,354 +1,377 @@
 package com.example.eva.ui.stats
 
-import androidx.compose.foundation.background
+import android.util.Base64
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.eva.data.Entity.RegistroDiarioEntidad
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.window.Dialog
+import com.example.eva.data.Entity.ArticuloEducativoEntidad
 import com.example.eva.network.RetrofitClient
-import com.example.eva.network.dto.AporteRequestDto
+import com.example.eva.network.dto.ResumenResponseDto
+import com.example.eva.ui.education.ImagenEducativa
+import com.example.eva.ui.education.guardarImagenEducativa
+import com.example.eva.ui.theme.FondoLavanda
+import com.example.eva.ui.theme.MoradoCiclo
+import com.example.eva.viewmodel.EducacionViewModel
 import kotlinx.coroutines.launch
-
-import com.example.eva.viewmodel.RegistroDiarioViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PantallaEstadisticas(
-    viewModel: RegistroDiarioViewModel,
-    onVolver: () -> Unit
+fun PantallaAdministrador(
+    viewModel: EducacionViewModel,
+    onVolver: () -> Unit,
+    onCerrarSesion: () -> Unit
 ) {
-    val registros by viewModel.listaRegistros.collectAsState()
+    BackHandler(onBack = onVolver)
+    val contexto = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val articulos by viewModel.articulos.collectAsState()
+    val categorias = listOf("Ciclo menstrual", "Patrones", "Uso de EVA", "Preguntas frecuentes", "General")
 
+    // Estados para el Informe Global de Estadísticas
+    var resumenGlobal by remember { mutableStateOf<ResumenResponseDto?>(null) }
+    var cargandoResumen by remember { mutableStateOf(false) }
+    var errorResumen by remember { mutableStateOf<String?>(null) }
 
-    val registrosPorMes = remember(registros) {
-        registros.groupBy { it.fecha.take(7) } // Toma "2026-10" de "2026-10-14"
+    fun cargarInformeEstadisticas() {
+        coroutineScope.launch {
+            cargandoResumen = true
+            errorResumen = null
+            try {
+                val credenciales = "prueba@admin.com:12345678"
+                val authHeader = "Basic " + Base64.encodeToString(credenciales.toByteArray(), Base64.NO_WRAP)
+                val respuesta = RetrofitClient.estadisticasApi.obtenerResumenAdmin(authHeader)
+                if (respuesta.isSuccessful && respuesta.body() != null) {
+                    resumenGlobal = respuesta.body()
+                } else {
+                    errorResumen = "No se pudo cargar el informe (código ${respuesta.code()})"
+                }
+            } catch (e: Exception) {
+                errorResumen = "Sin conexión con el microservicio de estadísticas"
+            } finally {
+                cargandoResumen = false
+            }
+        }
     }
 
-    val mesesDisponibles = remember(registrosPorMes) {
-        registrosPorMes.keys.sortedDescending()
+    LaunchedEffect(Unit) {
+        cargarInformeEstadisticas()
     }
 
-    var mesSeleccionado1 by remember(mesesDisponibles) {
-        mutableStateOf(mesesDisponibles.firstOrNull() ?: "2026-10")
-    }
-    var mesSeleccionado2 by remember(mesesDisponibles) {
-        mutableStateOf(mesesDisponibles.getOrNull(1) ?: mesesDisponibles.firstOrNull() ?: "2026-09")
+    // Estados para el CRUD de Artículos
+    var articuloEnEdicion by remember { mutableStateOf<ArticuloEducativoEntidad?>(null) }
+    var titulo by remember { mutableStateOf("") }
+    var resumen by remember { mutableStateOf("") }
+    var categoria by remember { mutableStateOf("General") }
+    var contenido by remember { mutableStateOf("") }
+    var imagenRuta by remember { mutableStateOf("") }
+    var publicado by remember { mutableStateOf(true) }
+    var mostrarFormulario by remember { mutableStateOf(false) }
+    var articuloAEliminar by remember { mutableStateOf<ArticuloEducativoEntidad?>(null) }
+    var errorImagen by remember { mutableStateOf(false) }
+
+    val selectorImagen = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val guardada = guardarImagenEducativa(contexto, uri)
+            if (guardada != null) {
+                imagenRuta = guardada
+                errorImagen = false
+            } else {
+                errorImagen = true
+            }
+        }
     }
 
-    val listaMesActual = registrosPorMes[mesSeleccionado1] ?: emptyList()
-    val listaMesComparar = registrosPorMes[mesSeleccionado2] ?: emptyList()
+    fun abrirFormulario(articulo: ArticuloEducativoEntidad?) {
+        articuloEnEdicion = articulo
+        titulo = articulo?.titulo.orEmpty()
+        resumen = articulo?.resumen.orEmpty()
+        categoria = articulo?.categoria ?: "General"
+        contenido = articulo?.contenido.orEmpty()
+        imagenRuta = articulo?.imagenRuta.orEmpty()
+        publicado = articulo?.publicado ?: true
+        errorImagen = false
+        mostrarFormulario = true
+    }
 
     Scaffold(
+        containerColor = FondoLavanda,
         topBar = {
             TopAppBar(
-                title = { Text("Gráficos y Evolución") },
+                title = { Text("Administrador EVA", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onVolver) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver a EVA")
                     }
-                }
+                },
+                actions = {
+                    IconButton(onClick = onCerrarSesion) {
+                        Icon(Icons.Default.Logout, contentDescription = "Cerrar sesión")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = FondoLavanda)
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { abrirFormulario(null) },
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text("Agregar artículo") }
             )
         }
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(paddingValues).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (registros.isEmpty()) {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "Aún no hay registros guardados para generar gráficos. Registra al menos un día en la bitácora.",
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-            } else {
 
-                Text(
-                    text = "Distribución de Patrones ($mesSeleccionado1)",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        val total = listaMesActual.size.coerceAtLeast(1)
-                        val cantHelecho = listaMesActual.count { it.patronCristalizacion == "Patrón de helechos marcados" }
-                        val cantTransicion = listaMesActual.count { it.patronCristalizacion == "Patrón de helechos" }
-                        val cantPuntos = listaMesActual.count { it.patronCristalizacion == "Sin helechos visibles" }
-
-                        BarraGrafico(
-                            etiqueta = "Patrón de helechos marcados ($cantHelecho días)",
-                            proporcion = cantHelecho.toFloat() / total,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        BarraGrafico(
-                            etiqueta = "Patrón de helechos ($cantTransicion días)",
-                            proporcion = cantTransicion.toFloat() / total,
-                            color = MaterialTheme.colorScheme.tertiary
-                        )
-                        BarraGrafico(
-                            etiqueta = "Sin helechos visibles ($cantPuntos días)",
-                            proporcion = cantPuntos.toFloat() / total,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                }
-
-
-                Text(
-                    text = "Frecuencia de Síntomas ($mesSeleccionado1)",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        val total = listaMesActual.size.coerceAtLeast(1)
-                        val diasDolorMenstrual = listaMesActual.count { it.dolorMenstrual }
-                        val diasSensibilidad = listaMesActual.count { it.sensibilidad }
-                        val diasDolorAbdominal = listaMesActual.count { it.dolorAbdominal }
-                        val promedioAnsiedad = if (listaMesActual.isNotEmpty()) {
-                            listaMesActual.map { it.nivelAnsiedad }.average()
-                        } else 0.0
-
-                        BarraGrafico(
-                            etiqueta = "Dolor menstrual ($diasDolorMenstrual días)",
-                            proporcion = diasDolorMenstrual.toFloat() / total,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        BarraGrafico(
-                            etiqueta = "Sensibilidad ($diasSensibilidad días)",
-                            proporcion = diasSensibilidad.toFloat() / total,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        BarraGrafico(
-                            etiqueta = "Dolor abdominal ($diasDolorAbdominal días)",
-                            proporcion = diasDolorAbdominal.toFloat() / total,
-                            color = MaterialTheme.colorScheme.tertiary
-                        )
-
-                        Divider(modifier = Modifier.padding(vertical = 4.dp))
-
-                        Text(
-                            text = "Promedio de Ansiedad del mes: ${String.format("%.1f", promedioAnsiedad)} / 10",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-
-                Text(
-                    text = "Comparación entre Meses (Sin predicción)",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                // Selector rápido de meses si hay más de uno
-                if (mesesDisponibles.size > 1) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        mesesDisponibles.forEach { mes ->
-                            FilterChip(
-                                selected = mesSeleccionado2 == mes,
-                                onClick = { mesSeleccionado2 = mes },
-                                label = { Text("Comparar con $mes") }
-                            )
-                        }
-                    }
-                }
-
-                Row(
+            item {
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
                 ) {
-                    TarjetaResumenMes(
-                        tituloMes = mesSeleccionado1,
-                        registrosMes = listaMesActual,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TarjetaResumenMes(
-                        tituloMes = mesSeleccionado2,
-                        registrosMes = listaMesComparar,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                val coroutineScope = rememberCoroutineScope()
-                var consentimientoAceptado by remember { mutableStateOf(false) }
-                var enviandoEstadisticas by remember { mutableStateOf(false) }
-                var mensajeEnvio by remember { mutableStateOf<String?>(null) }
-
-                Text(
-                    text = "Aporte Estadístico Anónimo",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "Tus registros diarios y datos personales permanecen privados en tu dispositivo. Puedes compartir voluntariamente solo el conteo agregado de patrones observados para investigación educativa.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Checkbox(
-                                checked = consentimientoAceptado,
-                                onCheckedChange = { consentimientoAceptado = it }
-                            )
                             Text(
-                                text = "Acepto compartir de forma anónima el recuento de mis patrones.",
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.weight(1f)
+                                text = "Informe Estadístico Global",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MoradoCiclo
                             )
+                            IconButton(
+                                onClick = { cargarInformeEstadisticas() },
+                                enabled = !cargandoResumen
+                            ) {
+                                Icon(Icons.Default.Refresh, contentDescription = "Actualizar informe")
+                            }
                         }
 
-                        Button(
-                            onClick = {
-                                coroutineScope.launch {
-                                    enviandoEstadisticas = true
-                                    mensajeEnvio = null
-                                    try {
-                                        val totalSin = registros.count { it.patronCristalizacion == "Sin helechos visibles" }.coerceAtMost(100)
-                                        val totalHelechos = registros.count { it.patronCristalizacion == "Patrón de helechos" }.coerceAtMost(100)
-                                        val totalMarcados = registros.count { it.patronCristalizacion == "Patrón de helechos marcados" }.coerceAtMost(100)
-
-                                        val respuesta = RetrofitClient.estadisticasApi.enviarAporteAnonimo(
-                                            AporteRequestDto(
-                                                sinHelechos = totalSin,
-                                                helechos = totalHelechos,
-                                                helechosMarcados = totalMarcados
-                                            )
-                                        )
-                                        mensajeEnvio = if (respuesta.isSuccessful) {
-                                            "¡Gracias! Conteo anónimo enviado correctamente."
-                                        } else {
-                                            "No se pudo enviar el aporte (código ${respuesta.code()})."
-                                        }
-                                    } catch (e: Exception) {
-                                        mensajeEnvio = "Error de conexión con el servidor de estadísticas."
-                                    } finally {
-                                        enviandoEstadisticas = false
-                                    }
-                                }
-                            },
-                            enabled = consentimientoAceptado && !enviandoEstadisticas,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (enviandoEstadisticas) "Enviando..." else "Compartir conteo anónimo")
-                        }
-
-                        mensajeEnvio?.let { msg ->
+                        if (cargandoResumen) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        } else if (errorResumen != null) {
                             Text(
-                                text = msg,
+                                text = errorResumen!!,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        } else if (resumenGlobal != null) {
+                            val datos = resumenGlobal!!
+                            Text(
+                                text = "Aportes recibidos: ${datos.aportesDePrueba} | Total observaciones: ${datos.totalObservaciones}",
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold
+                            )
+                            HorizontalDivider()
+                            Text(
+                                text = "• Sin helechos visibles: ${datos.sinHelechos} (${String.format("%.1f", datos.porcentajeSinHelechos)}%)",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
+                                text = "• Patrón de helechos: ${datos.helechos} (${String.format("%.1f", datos.porcentajeHelechos)}%)",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
+                                text = "• Patrón de helechos marcados: ${datos.helechosMarcados} (${String.format("%.1f", datos.porcentajeHelechosMarcados)}%)",
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
                     }
                 }
             }
+
+
+            item {
+                Spacer(Modifier.height(4.dp))
+                Text("Gestionar Educación", style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold, color = MoradoCiclo)
+                Text("Crea guías con imagen, categoría y resumen. Guarda borradores o publica artículos.")
+            }
+            if (articulos.isEmpty()) {
+                item { Text("Todavía no hay artículos. Presiona Agregar artículo.") }
+            }
+            items(articulos, key = { it.id }) { articulo ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (articulo.imagenRuta.isNotBlank()) {
+                            ImagenEducativa(
+                                ruta = articulo.imagenRuta,
+                                modifier = Modifier.fillMaxWidth().height(128.dp)
+                            )
+                        }
+                        Text(articulo.categoria, style = MaterialTheme.typography.labelMedium)
+                        Text(articulo.titulo, style = MaterialTheme.typography.titleMedium,
+                            color = MoradoCiclo, fontWeight = FontWeight.Bold)
+                        if (articulo.resumen.isNotBlank()) Text(articulo.resumen)
+                        Text(if (articulo.publicado) "Publicado" else "Borrador",
+                            color = if (articulo.publicado) MoradoCiclo else MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.labelMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { abrirFormulario(articulo) }) {
+                                Icon(Icons.Default.Edit, contentDescription = null)
+                                Text(" Editar")
+                            }
+                            OutlinedButton(onClick = { articuloAEliminar = articulo }) {
+                                Icon(Icons.Default.Delete, contentDescription = null)
+                                Text(" Eliminar")
+                            }
+                        }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(72.dp)) }
         }
     }
-}
 
-@Composable
-fun BarraGrafico(
-    etiqueta: String,
-    proporcion: Float,
-    color: Color
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(text = etiqueta, style = MaterialTheme.typography.bodySmall)
-        LinearProgressIndicator(
-            progress = proporcion.coerceIn(0f, 1f),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(10.dp)
-                .clip(RoundedCornerShape(5.dp)),
-            color = color,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant
+    if (mostrarFormulario) {
+        Dialog(onDismissRequest = { mostrarFormulario = false }) {
+            Card(
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.9f),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = FondoLavanda)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(if (articuloEnEdicion == null) "Nuevo artículo" else "Editar artículo",
+                        style = MaterialTheme.typography.titleLarge, color = MoradoCiclo,
+                        fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = titulo,
+                        onValueChange = { titulo = it },
+                        label = { Text("Título") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("Categoría", fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        categorias.forEach { opcion ->
+                            FilterChip(
+                                selected = categoria == opcion,
+                                onClick = { categoria = opcion },
+                                label = { Text(opcion) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = resumen,
+                        onValueChange = { resumen = it },
+                        label = { Text("Resumen para la tarjeta") },
+                        minLines = 2,
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = contenido,
+                        onValueChange = { contenido = it },
+                        label = { Text("Contenido completo") },
+                        minLines = 5,
+                        maxLines = 10,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (imagenRuta.isNotBlank()) {
+                        ImagenEducativa(
+                            ruta = imagenRuta,
+                            modifier = Modifier.fillMaxWidth().height(140.dp)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { selectorImagen.launch("image/*") }) {
+                            Icon(Icons.Default.Image, contentDescription = null)
+                            Text(" Elegir foto")
+                        }
+                        if (imagenRuta.isNotBlank()) {
+                            TextButton(onClick = { imagenRuta = "" }) { Text("Quitar foto") }
+                        }
+                    }
+                    if (errorImagen) {
+                        Text("No se pudo guardar la imagen seleccionada.",
+                            color = MaterialTheme.colorScheme.error)
+                    }
+                    Text("Imagen guardada en la nube.",
+                        style = MaterialTheme.typography.bodySmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Publicado", modifier = Modifier.weight(1f))
+                        Switch(checked = publicado, onCheckedChange = { publicado = it })
+                    }
+                    if (titulo.isBlank() || contenido.isBlank()) {
+                        Text("Completa el título y el contenido.", color = MaterialTheme.colorScheme.error)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { mostrarFormulario = false }) { Text("Cancelar") }
+                        Button(
+                            onClick = {
+                                viewModel.guardarArticulo(
+                                    id = articuloEnEdicion?.id,
+                                    titulo = titulo,
+                                    contenido = contenido,
+                                    categoria = categoria,
+                                    resumen = resumen,
+                                    imagenRuta = imagenRuta,
+                                    publicado = publicado
+                                )
+                                mostrarFormulario = false
+                            },
+                            enabled = titulo.isNotBlank() && contenido.isNotBlank()
+                        ) { Text("Guardar") }
+                    }
+                }
+            }
+        }
+    }
+
+    articuloAEliminar?.let { articulo ->
+        AlertDialog(
+            onDismissRequest = { articuloAEliminar = null },
+            title = { Text("Eliminar artículo") },
+            text = { Text("¿Eliminar '${articulo.titulo}'? Esta acción no se puede deshacer.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.eliminarArticulo(articulo)
+                    articuloAEliminar = null
+                }) { Text("Eliminar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { articuloAEliminar = null }) { Text("Cancelar") }
+            }
         )
-    }
-}
-
-@Composable
-fun TarjetaResumenMes(
-    tituloMes: String,
-    registrosMes: List<RegistroDiarioEntidad>,
-    modifier: Modifier = Modifier
-) {
-    val tempPromedio = if (registrosMes.isNotEmpty()) {
-        registrosMes.map { it.temperatura }.average()
-    } else 0.0
-
-    val ansiedadPromedio = if (registrosMes.isNotEmpty()) {
-        registrosMes.map { it.nivelAnsiedad }.average()
-    } else 0.0
-
-    OutlinedCard(modifier = modifier) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = "Mes: $tituloMes",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Divider()
-            Text("• Días registrados: ${registrosMes.size}", style = MaterialTheme.typography.bodySmall)
-            Text(
-                "• Días con helechos marcados: ${registrosMes.count { it.patronCristalizacion == "Patrón de helechos marcados" }}",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Text(
-                "• Días con patrón de helechos: ${registrosMes.count { it.patronCristalizacion == "Patrón de helechos" }}",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Text(
-                "• Días sin helechos visibles: ${registrosMes.count { it.patronCristalizacion == "Sin helechos visibles" }}",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Text(
-                "• Temp. media: ${String.format("%.1f", tempPromedio)} °C",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Text(
-                "• Ansiedad media: ${String.format("%.1f", ansiedadPromedio)}/10",
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
     }
 }

@@ -40,7 +40,7 @@ class EducacionViewModel(aplicacion: Application) : AndroidViewModel(aplicacion)
     }
 
     private fun generarAuthHeader(
-        usuario: String = "amaro@admin.com",
+        usuario: String = "prueba@admin.com",
         clave: String = "12345678"
     ): String {
         val credenciales = "$usuario:$clave"
