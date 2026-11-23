@@ -8,16 +8,15 @@ import retrofit2.http.Header
 import retrofit2.http.POST
 
 interface EstadisticasApi {
-
-    @GET("api/estado")
+    @GET("estado")
     suspend fun verificarEstado(): Response<ResponseBody>
 
-    @POST("api/estadisticas/aportes")
+    @POST("estadisticas/aportes")
     suspend fun enviarAporteAnonimo(
         @Body aporte: AporteRequestDto
     ): Response<ResumenResponseDto>
 
-    @GET("api/admin/estadisticas/resumen")
+    @GET("admin/estadisticas/resumen")
     suspend fun obtenerResumenAdmin(
         @Header("Authorization") authHeader: String
     ): Response<ResumenResponseDto>

@@ -8,9 +8,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -191,11 +195,39 @@ fun AplicacionEVA() {
     AnimatedContent(
         targetState = pantallaActual,
         transitionSpec = {
-            fadeIn(
-                animationSpec = tween(400)
-            ) togetherWith fadeOut(
-                animationSpec = tween(400)
-            )
+            val entrandoDesdePrincipal =
+                initialState == "principal" && targetState !in listOf("login", "splash")
+            val volviendoAPrincipal =
+                targetState == "principal" && initialState !in listOf("login", "registro", "splash")
+
+            when {
+                entrandoDesdePrincipal -> {
+                    (slideInHorizontally(
+                        initialOffsetX = { fullWidth -> fullWidth / 3 },
+                        animationSpec = tween(320, easing = FastOutSlowInEasing)
+                    ) + fadeIn(tween(320))) togetherWith
+                            (slideOutHorizontally(
+                                targetOffsetX = { fullWidth -> -fullWidth / 4 },
+                                animationSpec = tween(320, easing = FastOutSlowInEasing)
+                            ) + fadeOut(tween(240)))
+                }
+
+                volviendoAPrincipal -> {
+                    (slideInHorizontally(
+                        initialOffsetX = { fullWidth -> -fullWidth / 4 },
+                        animationSpec = tween(320, easing = FastOutSlowInEasing)
+                    ) + fadeIn(tween(320))) togetherWith
+                            (slideOutHorizontally(
+                                targetOffsetX = { fullWidth -> fullWidth / 3 },
+                                animationSpec = tween(320, easing = FastOutSlowInEasing)
+                            ) + fadeOut(tween(240)))
+                }
+
+                else -> {
+                    (fadeIn(tween(380)) + scaleIn(initialScale = 0.97f, animationSpec = tween(380))) togetherWith
+                            fadeOut(tween(300))
+                }
+            }
         },
         label = "NavegacionEVA"
     ) { pantalla ->
@@ -315,27 +347,28 @@ fun AplicacionEVA() {
                 }
             )
         }
-        if (
-            pantallaActual == "principal" &&
-            mostrarPreferenciaEstadisticas &&
-            correoPrivacidad != null
-        ) {
-            PreferenciaEstadisticasDialog(
-                decisionActual = decisionEstadisticas,
+    }
 
-                onGuardar = { participar ->
-                    preferenciasEstadisticas.guardarDecision(
-                        correoPrivacidad,
-                        participar
-                    )
-                    decisionEstadisticas = participar
-                    mostrarPreferenciaEstadisticas = false
-                },
+    if (
+        pantallaActual == "principal" &&
+        mostrarPreferenciaEstadisticas &&
+        correoPrivacidad != null
+    ) {
+        PreferenciaEstadisticasDialog(
+            decisionActual = decisionEstadisticas,
 
-                onCerrar = {
-                    mostrarPreferenciaEstadisticas = false
-                }
-            )
-        }
+            onGuardar = { participar ->
+                preferenciasEstadisticas.guardarDecision(
+                    correoPrivacidad,
+                    participar
+                )
+                decisionEstadisticas = participar
+                mostrarPreferenciaEstadisticas = false
+            },
+
+            onCerrar = {
+                mostrarPreferenciaEstadisticas = false
+            }
+        )
     }
 }

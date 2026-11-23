@@ -1,5 +1,8 @@
 package com.example.eva.ui.stats
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -290,10 +293,16 @@ fun BarraGrafico(
     proporcion: Float,
     color: Color
 ) {
+    val progresoAnimado by animateFloatAsState(
+        targetValue = proporcion.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+        label = "progreso_barra"
+    )
+
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(text = etiqueta, style = MaterialTheme.typography.bodySmall)
         LinearProgressIndicator(
-            progress = proporcion.coerceIn(0f, 1f),
+            progress = { progresoAnimado },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(10.dp)
