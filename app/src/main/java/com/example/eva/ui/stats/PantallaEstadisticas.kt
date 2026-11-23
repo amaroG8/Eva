@@ -16,6 +16,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.eva.data.Entity.RegistroDiarioEntidad
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.eva.network.RetrofitClient
+import com.example.eva.network.dto.AporteRequestDto
+import kotlinx.coroutines.launch
 
 import com.example.eva.viewmodel.RegistroDiarioViewModel
 
@@ -109,7 +113,7 @@ fun PantallaEstadisticas(
                     }
                 }
 
-                // --- SECCIÓN 2: GRÁFICO DE SÍNTOMAS Y ANSIEDAD (RF-17) ---
+
                 Text(
                     text = "Frecuencia de Síntomas ($mesSeleccionado1)",
                     style = MaterialTheme.typography.titleMedium,
@@ -192,6 +196,87 @@ fun PantallaEstadisticas(
                         registrosMes = listaMesComparar,
                         modifier = Modifier.weight(1f)
                     )
+                }
+                val coroutineScope = rememberCoroutineScope()
+                var consentimientoAceptado by remember { mutableStateOf(false) }
+                var enviandoEstadisticas by remember { mutableStateOf(false) }
+                var mensajeEnvio by remember { mutableStateOf<String?>(null) }
+
+                Text(
+                    text = "Aporte Estadístico Anónimo",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "Tus registros diarios y datos personales permanecen privados en tu dispositivo. Puedes compartir voluntariamente solo el conteo agregado de patrones observados para investigación educativa.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Checkbox(
+                                checked = consentimientoAceptado,
+                                onCheckedChange = { consentimientoAceptado = it }
+                            )
+                            Text(
+                                text = "Acepto compartir de forma anónima el recuento de mis patrones.",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                coroutineScope.launch {
+                                    enviandoEstadisticas = true
+                                    mensajeEnvio = null
+                                    try {
+                                        val totalSin = registros.count { it.patronCristalizacion == "Sin helechos visibles" }.coerceAtMost(100)
+                                        val totalHelechos = registros.count { it.patronCristalizacion == "Patrón de helechos" }.coerceAtMost(100)
+                                        val totalMarcados = registros.count { it.patronCristalizacion == "Patrón de helechos marcados" }.coerceAtMost(100)
+
+                                        val respuesta = RetrofitClient.estadisticasApi.enviarAporteAnonimo(
+                                            AporteRequestDto(
+                                                sinHelechos = totalSin,
+                                                helechos = totalHelechos,
+                                                helechosMarcados = totalMarcados
+                                            )
+                                        )
+                                        mensajeEnvio = if (respuesta.isSuccessful) {
+                                            "¡Gracias! Conteo anónimo enviado correctamente."
+                                        } else {
+                                            "No se pudo enviar el aporte (código ${respuesta.code()})."
+                                        }
+                                    } catch (e: Exception) {
+                                        mensajeEnvio = "Error de conexión con el servidor de estadísticas."
+                                    } finally {
+                                        enviandoEstadisticas = false
+                                    }
+                                }
+                            },
+                            enabled = consentimientoAceptado && !enviandoEstadisticas,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (enviandoEstadisticas) "Enviando..." else "Compartir conteo anónimo")
+                        }
+
+                        mensajeEnvio?.let { msg ->
+                            Text(
+                                text = msg,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
             }
         }
