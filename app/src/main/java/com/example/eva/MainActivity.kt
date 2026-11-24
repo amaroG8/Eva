@@ -23,10 +23,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.eva.data.local.PreferenciasEstadisticas
 import com.example.eva.network.RetrofitClient
-import com.example.eva.ui.PantallaSplash
+import com.example.eva.ui.theme.PantallaSplash
 import com.example.eva.ui.admin.PantallaAdministrador
 import com.example.eva.ui.auth.PantallaLogin
 import com.example.eva.ui.auth.PantallaRegistro
@@ -47,6 +48,7 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 

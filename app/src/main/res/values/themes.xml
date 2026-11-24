@@ -2,4 +2,11 @@
 <resources>
 
     <style name="Theme.Eva" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.Eva.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#FAFAFA</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/plash_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.Eva</item>
+    </style>
+
 </resources>
