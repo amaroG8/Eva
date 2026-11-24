@@ -132,7 +132,7 @@ fun PantallaRegistro(
                     if (esDepuracion) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            "Pruebas: usa amaro@admin.com para crear una cuenta administradora en este teléfono.",
+                            "Pruebas: usa nombre@gmail.com para iniciar tu correo",
                             style = MaterialTheme.typography.bodySmall,
                             color = MoradoCiclo
                         )

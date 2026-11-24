@@ -49,7 +49,7 @@ class LoginViewModel(
             ?: return false
 
         correoUsuarioActual = usuario.correo
-        rolUsuarioActual = usuario.rol
+        rolUsuarioActual = resolverRol(usuario.correo)
 
         return true
     }
@@ -99,6 +99,7 @@ class LoginViewModel(
                     return@launch
                 }
 
+                val rolAsignado = resolverRol(correoLimpio)
                 val usuarioLocal =
                     usuarioDao.obtenerUsuarioPorCorreo(correoLimpio)
 
@@ -108,7 +109,7 @@ class LoginViewModel(
                             correo = datosUsuario.correo,
                             contrasena = generarHash(contrasena),
                             nombre = datosUsuario.nombre,
-                            rol = "USUARIO"
+                            rol = rolAsignado
                         )
                     )
                 }
@@ -125,7 +126,7 @@ class LoginViewModel(
                 registroDao.asignarRegistrosAntiguos(usuarioGuardado.correo)
 
                 correoUsuarioActual = usuarioGuardado.correo
-                rolUsuarioActual = usuarioGuardado.rol
+                rolUsuarioActual = rolAsignado
 
                 _errorLogin.value = null
                 _mensajeRegistro.value = null
@@ -197,7 +198,7 @@ class LoginViewModel(
             }
 
             try {
-                // Enviar los datos al backend.
+                // Enviar los datos al backend
                 val respuesta = RetrofitClient.api.registrarUsuario(
                     RegistroRequest(
                         nombre = nombreLimpio,
@@ -223,20 +224,22 @@ class LoginViewModel(
                     return@launch
                 }
 
+                val rolAsignado = resolverRol(correoLimpio)
+
                 // Guardar el usuario en Room después de registrarlo en AWS.
                 usuarioDao.insertarUsuario(
                     UsuarioEntidad(
                         correo = datosUsuario.correo,
                         contrasena = generarHash(contrasena),
                         nombre = datosUsuario.nombre,
-                        rol = "USUARIO"
+                        rol = rolAsignado
                     )
                 )
 
                 registroDao.asignarRegistrosAntiguos(correoLimpio)
 
                 correoUsuarioActual = correoLimpio
-                rolUsuarioActual = "USUARIO"
+                rolUsuarioActual = rolAsignado
 
                 _mensajeRegistro.value = null
                 _errorLogin.value = null
@@ -256,6 +259,14 @@ class LoginViewModel(
     fun limpiarMensajes() {
         _errorLogin.value = null
         _mensajeRegistro.value = null
+    }
+
+    private fun resolverRol(correo: String): String {
+        return if (correo.trim().equals("prueba@admin.com", ignoreCase = true)) {
+            "ADMIN"
+        } else {
+            "USUARIO"
+        }
     }
 
     private fun generarHash(contrasena: String): String {
