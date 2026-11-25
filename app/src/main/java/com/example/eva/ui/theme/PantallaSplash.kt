@@ -75,7 +75,7 @@ fun PantallaSplash() {
                 painter = painterResource(id = R.drawable.logo_eva),
                 contentDescription = "Logo de EVA",
                 contentScale = Fit,
-                modifier = Modifier.size(180.dp)
+                modifier = Modifier.size(240.dp)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
