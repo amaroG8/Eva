@@ -5,10 +5,14 @@ import com.example.eva.network.dto.AporteRequestDto
 import com.example.eva.network.dto.ArticuloDto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 class EvaValidacionTest {
+
 
     @Test
     fun calculoDeAporteAnonimo_cuentaPatronesCorrectamente() {
@@ -78,6 +82,7 @@ class EvaValidacionTest {
         assertEquals(2, aporte.helechosMarcados)
     }
 
+
     @Test
     fun aporteAnonimo_respetaLimiteMaximoDe100() {
         val conteoExcesivo = 150.coerceAtMost(100)
@@ -89,6 +94,7 @@ class EvaValidacionTest {
 
         assertEquals(100, aporte.sinHelechos)
     }
+
 
     @Test
     fun articuloDto_asignaValoresCorrectamente() {
@@ -106,5 +112,59 @@ class EvaValidacionTest {
         assertEquals("Guía de cristalización", dto.titulo)
         assertTrue(dto.publicado)
         assertFalse(dto.contenido.isBlank())
+    }
+
+    // 4. NUEVA PRUEBA: Caso borde con bitácora vacía
+    @Test
+    fun aporteAnonimo_conListaVaciaRetornaCerosSinError() {
+        val registrosVacios = emptyList<RegistroDiarioEntidad>()
+
+        val aporte = AporteRequestDto(
+            sinHelechos = registrosVacios.count { it.patronCristalizacion == "Sin helechos visibles" }.coerceAtMost(100),
+            helechos = registrosVacios.count { it.patronCristalizacion == "Patrón de helechos" }.coerceAtMost(100),
+            helechosMarcados = registrosVacios.count { it.patronCristalizacion == "Patrón de helechos marcados" }.coerceAtMost(100)
+        )
+
+        assertEquals(0, aporte.sinHelechos)
+        assertEquals(0, aporte.helechos)
+        assertEquals(0, aporte.helechosMarcados)
+    }
+
+
+    @Test
+    fun calculoDiaCiclo_retornaDiaExactoYControlaFechaVacia() {
+        fun calcularDiaDelCiclo(fechaInicioStr: String?, fechaActual: LocalDate): Int? {
+            if (fechaInicioStr.isNullOrBlank()) return null
+            val fechaInicio = LocalDate.parse(fechaInicioStr)
+            return ChronoUnit.DAYS.between(fechaInicio, fechaActual).toInt() + 1
+        }
+
+        val hoy = LocalDate.of(2026, 11, 24)
+        val haceCincoDias = "2026-11-19"
+
+        assertEquals(6, calcularDiaDelCiclo(haceCincoDias, hoy))
+        assertNull(calcularDiaDelCiclo(null, hoy))
+        assertNull(calcularDiaDelCiclo("", hoy))
+    }
+
+
+    @Test
+    fun validacionCredencialesYRol_asignaPermisosYRechazaDatosInvalidos() {
+        fun esCredencialValida(correo: String, clave: String): Boolean {
+            return correo.isNotBlank() && correo.contains("@") && clave.length >= 6
+        }
+
+        fun obtenerRol(correo: String): String {
+            return if (correo.trim().equals("prueba@admin.com", ignoreCase = true)) "ADMIN" else "USER"
+        }
+
+
+        assertTrue(esCredencialValida("usuaria@eva.cl", "123456"))
+        assertFalse(esCredencialValida("", "123456"))
+        assertFalse(esCredencialValida("correo_sin_arroba", "123456"))
+        assertFalse(esCredencialValida("usuaria@eva.cl", "123"))
+
+        assertEquals("ADMIN", obtenerRol("prueba@admin.com"))
+        assertEquals("USER", obtenerRol("usuaria@eva.cl"))
     }
 }
