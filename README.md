@@ -68,19 +68,40 @@ La organización general del código es la siguiente:
 - `viewmodel/`: contiene la lógica de presentación y gestión de estados.
 - `MainActivity.kt`: punto de entrada de la aplicación.
 
-## 9. Base de datos
+  ## 9. Endpoints utilizados (API externa y microservicio)
 
-EVA utiliza Room y SQLite para guardar información localmente.
+La aplicación se comunica mediante **Retrofit** (formato JSON sobre **HTTPS**) con el backend desplegado en **AWS EC2**, resuelto dinámicamente a través de **DuckDNS**.
 
-Entre sus entidades se encuentran:
+* **URL Base:** `https://eva-app.duckdns.org/`
 
-- UsuarioEntidad.
-- RegistroDiarioEntidad.
-- ArticuloEducativoEntidad.
+### Microservicio propio (Backend EVA)
 
-La base de datos permite conservar la información registrada en el dispositivo.
+| Módulo | Método | Endpoint | Descripción |
+| :--- | :---: | :--- | :--- |
+| **Educación** | `GET` | `/educacion/articulos` | Obtiene el listado de artículos educativos publicados sobre cristalización y ciclo menstrual. |
+| **Educación (Admin)** | `POST` | `/educacion/articulos` | Crea y publica un nuevo artículo educativo (requiere rol `ADMIN`). |
+| **Educación (Admin)** | `PUT` | `/educacion/articulos/{id}` | Actualiza el contenido de un artículo existente. |
+| **Educación (Admin)** | `DELETE` | `/educacion/articulos/{id}` | Elimina un artículo del módulo educativo. |
+| **Estadísticas** | `POST` | `/estadisticas/aportes` | Envía el conteo anónimo de patrones de cristalización (`sinHelechos`, `helechos`, `helechosMarcados`). |
+| **Estadísticas** | `GET` | `/estadisticas/resumen` | Consulta las métricas globales anónimas recopiladas por la comunidad. |
 
-## 10. Consideraciones importantes
+## 10. Base de datos
+
+EVA emplea una arquitectura de persistencia híbrida que combina almacenamiento local en el dispositivo móvil y almacenamiento centralizado en la nube:
+
+### Base de datos local (Android — Room y SQLite)
+Utiliza **Room** sobre **SQLite** para conservar de forma privada y sin conexión la información registrada en el teléfono:
+* `UsuarioEntidad`: Datos de sesión y perfil local de la usuaria.
+* `RegistroDiarioEntidad`: Bitácora personal del ciclo menstrual, patrones de cristalización, síntomas, emociones y temperatura.
+* `ArticuloEducativoEntidad`: Caché local de los contenidos educativos consultados.
+
+### Base de datos remota (Backend AWS — MySQL)
+El microservicio en **Spring Boot** se conecta mediante **Spring Data JPA** a una base de datos relacional **MySQL** alojada en la instancia **AWS EC2**, encargada de persistir de forma centralizada:
+* Cuentas de usuario y asignación de roles (`USER` / `ADMIN`).
+* Catálogo de artículos educativos publicados y administrados desde la app.
+* Registros estadísticos anónimos de patrones de cristalización aportados por la comunidad.
+  
+## 11. Consideraciones importantes
 
 - La información personal se almacena localmente.
 - Los registros del ciclo son privados.
@@ -88,7 +109,7 @@ La base de datos permite conservar la información registrada en el dispositivo.
 - EVA no confirma por sí sola la ovulación.
 - EVA no es un método anticonceptivo.
 
-## 11. Estado del proyecto
+## 12. Estado del proyecto
 
 Proyecto académico desarrollado para la asignatura Desarrollo de Aplicaciones Móviles.
 
